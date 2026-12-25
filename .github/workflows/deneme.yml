@@ -1,0 +1,139 @@
+name: Saber Deneme
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+env:
+  SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+  TAG: deneme-${{ github.run_number }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    if: >-
+      github.repository == 'gdojyfd-byte/fw-not' &&
+      ((github.event_name == 'workflow_dispatch' && github.ref_type == 'branch') ||
+       (github.event_name == 'pull_request' &&
+        github.event.pull_request.head.repo.full_name == github.repository &&
+        github.head_ref == 'feature/hold-line'))
+    steps:
+      - run: echo "Building $SOURCE_SHA"
+
+  android:
+    needs: source
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          persist-credentials: false
+      - uses: ./.github/shared_workflows/install_apt_dependencies
+      - uses: adil192/setup-flutter-submodule@v3
+        with:
+          flutter-path: submodules/flutter
+          no-save-caches: true
+      - name: Build universal APK without distribution secrets
+        env:
+          ORG_GRADLE_PROJECT_saberDeneme: "true"
+        run: |
+          export JAVA_HOME="$JAVA_HOME_25_X64"
+          export ANDROID_NDK="$ANDROID_HOME/ndk/29.0.14206865"
+          export ANDROID_NDK_HOME="$ANDROID_NDK" ANDROID_NDK_ROOT="$ANDROID_NDK"
+          flutter build apk --release --build-number="$GITHUB_RUN_NUMBER" --build-name="1.0.$GITHUB_RUN_NUMBER"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: intermediate-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+
+  # The signing runner never checks out or executes the application source.
+  publish:
+    needs: android
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: intermediate-apk
+      - name: Check package and version before signing
+        run: |
+          tools=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          echo "$(dirname "$tools")" >> "$GITHUB_PATH"
+          "$(dirname "$tools")/aapt" dump badging app-release.apk > manifest.txt
+          grep -F "package: name='com.adilhanney.saber.deneme' versionCode='$GITHUB_RUN_NUMBER'" manifest.txt
+          grep -F "application-label:'Saber Deneme'" manifest.txt
+      - name: Replace the build-time signature and verify the APK
+        env:
+          KEYSTORE: ${{ secrets.DENEME_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.DENEME_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.DENEME_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.DENEME_KEY_ALIAS }}
+        run: |
+          : "${KEYSTORE:?Missing DENEME_KEYSTORE_BASE64}" "${STORE_PASSWORD:?Missing DENEME_STORE_PASSWORD}"
+          : "${KEY_PASSWORD:?Missing DENEME_KEY_PASSWORD}" "${KEY_ALIAS:?Missing DENEME_KEY_ALIAS}"
+          umask 077
+          key="$RUNNER_TEMP/deneme.p12"
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$KEYSTORE" | base64 --decode > "$key"
+          apksigner sign --ks "$key" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASSWORD \
+            --key-pass env:KEY_PASSWORD --out Saber-Deneme.apk app-release.apk
+          apksigner verify --print-certs Saber-Deneme.apk
+      - name: Publish Android pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            test "$(gh release view "$TAG" --json isPrerelease --jq .isPrerelease)" = true
+            gh release upload "$TAG" Saber-Deneme.apk --clobber
+          else
+            gh release create "$TAG" Saber-Deneme.apk --target "$SOURCE_SHA" --prerelease \
+              --title "Saber Deneme #$GITHUB_RUN_NUMBER" --notes "Kaynak: $SOURCE_SHA"
+          fi
+
+  windows:
+    needs: source
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          persist-credentials: false
+      - uses: adil192/setup-flutter-submodule@v3
+        with:
+          flutter-path: submodules/flutter
+          no-save-caches: true
+      - shell: bash
+        run: ./patches/pre/remove_permission_handler.sh
+      - run: flutter build windows --release
+      - run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath Saber-Deneme-Windows.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-zip
+          path: Saber-Deneme-Windows.zip
+          if-no-files-found: error
+          overwrite: true
+
+  attach-windows:
+    needs: [publish, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: windows-zip
+      - run: gh release upload "$TAG" Saber-Deneme-Windows.zip --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
