@@ -124,6 +124,8 @@ class _Settings extends StatelessWidget {
           borderRadius: BorderRadius.circular(13),
           child: Container(
             alignment: Alignment.center,
+            width: icon == null ? null : 48,
+            key: icon == null ? null : ValueKey(icon),
             padding: const EdgeInsets.symmetric(horizontal: 4),
             constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
             decoration: BoxDecoration(

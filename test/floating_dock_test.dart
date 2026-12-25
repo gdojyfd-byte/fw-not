@@ -9,6 +9,7 @@ import 'package:saber/components/canvas/hud/canvas_zoom_indicator.dart';
 import 'package:saber/components/theming/saber_theme.dart';
 import 'package:saber/components/toolbar/color_bar.dart';
 import 'package:saber/components/toolbar/dock_effects.dart';
+import 'package:saber/components/toolbar/dock_icon.dart';
 import 'package:saber/components/toolbar/dock_layout.dart';
 import 'package:saber/components/toolbar/export_bar.dart';
 import 'package:saber/components/toolbar/floating_dock.dart';
@@ -182,6 +183,30 @@ void main() {
       await tester.pumpAndSettle();
       final rect = tester.getRect(settings), target = tester.getCenter(button);
       expect(rect.overlaps(tester.getRect(dock)), isFalse);
+      final types = [
+        DockIcon.pen,
+        DockIcon.pencil,
+        DockIcon.marker,
+        DockIcon.shape,
+        DockIcon.photo,
+      ];
+      final y = tester.getCenter(find.byKey(ValueKey(types.first))).dy;
+      for (final type in types) {
+        final option = find.byKey(ValueKey(type));
+        final area = tester.getRect(option);
+        expect(area.shortestSide, greaterThanOrEqualTo(44));
+        expect(area.center.dy, y);
+        expect(area.intersect(rect), area);
+      }
+      if (anchor == DockPosition.down) {
+        for (final type in types) {
+          await tester.tap(find.byKey(ValueKey(type)));
+          await tester.pumpAndSettle();
+        }
+        expect(stows.lassoTypes.value, 16);
+        stows.lassoTypes.value = 31;
+        await tester.pumpAndSettle();
+      }
       expect(
         tester.getRect(find.byType(FloatingDock)).contains(rect.center),
         isTrue,
