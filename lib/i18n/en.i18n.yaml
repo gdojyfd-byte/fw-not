@@ -126,6 +126,8 @@ settings:
     shapeRecognitionDelay: Shape recognition delay
     holdToStraighten: Hold to straighten
     holdShapes: Hold to draw shapes
+    circleSelect: Circle to select
+    circleErase: Strike through a circle to erase
     editShapes: Hold to edit shapes
     autoStraightenLines: Auto straighten lines
     customDataDir: Custom Saber folder
@@ -344,6 +346,8 @@ editor:
     removeAsBackground: Remove as background
     delete: Delete
   selectionBar:
+    editPoints: Edit points
+    erased: Content deleted
     delete: Delete
     duplicate: Duplicate
   menu:

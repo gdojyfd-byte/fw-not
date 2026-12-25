@@ -24,6 +24,7 @@ class Stroke {
   final List<PointVector> points = [];
 
   Offset get firstPosition => points.first;
+  Offset get lastPosition => points.last;
   List<Offset> get positions => List.unmodifiable(points);
   HoldGeometry? _geometry;
   HoldGeometry? get geometry => _geometry?.shift(firstPosition);
@@ -52,7 +53,16 @@ class Stroke {
 
   bool hitsGeometry(Offset position, double tolerance) {
     if (_geometry == null && editableGeometry == null) return false;
+    return hitsInk(position, tolerance);
+  }
+
+  Rect? _sampleBounds;
+  Rect get sampleBounds =>
+      _sampleBounds ??= (Path()..addPolygon(points, false)).getBounds();
+
+  bool hitsInk(Offset position, double tolerance) {
     final radius = tolerance + options.size / 2;
+    if (!sampleBounds.inflate(radius).contains(position)) return false;
     for (var i = 1; i < points.length; i++) {
       final v = position - points[i - 1], d = points[i] - points[i - 1];
       final t = d.distanceSquared == 0
@@ -126,6 +136,7 @@ class Stroke {
   void shift(Offset offset) {
     if (offset == .zero) return;
 
+    _sampleBounds = _sampleBounds?.shift(offset);
     points.shift(offset);
     _lowQualityPolygon?.shift(offset);
     _highQualityPolygon?.shift(offset);
@@ -134,6 +145,7 @@ class Stroke {
   }
 
   void markPolygonNeedsUpdating() {
+    _sampleBounds = null;
     _lowQualityPolygon = null;
     _highQualityPolygon = null;
     _lowQualityPath = null;

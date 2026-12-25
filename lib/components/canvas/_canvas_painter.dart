@@ -236,6 +236,16 @@ class CanvasPainter extends CustomPainter {
   void _drawSelection(Canvas canvas) {
     if (currentSelection == null) return;
 
+    if (currentSelection!.orbit) {
+      canvas.drawPath(
+        currentSelection!.path,
+        Paint()
+          ..color = invert ? const Color(0xffc9b8ff) : const Color(0xff7144cf)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5 / currentScale,
+      );
+      return;
+    }
     // draw translucent fill
     canvas.drawPath(
       currentSelection!.path,

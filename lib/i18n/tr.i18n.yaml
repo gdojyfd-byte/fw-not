@@ -126,6 +126,8 @@ settings:
     shapeRecognitionDelay: Şekil tanıma gecikmesi
     holdToStraighten: Basılı tutunca düzelt
     holdShapes: Basılı tutunca şekilleri düzelt
+    circleSelect: Çemberle seç
+    circleErase: Çemberi çizerek sil
     editShapes: Basılı tutunca şekilleri düzenle
     autoStraightenLines: Çizgileri otomatik düzleştir
     customDataDir: Özel Saber klasörü
@@ -344,6 +346,8 @@ editor:
     removeAsBackground: Arkaplanı kaldır
     delete: Sil
   selectionBar:
+    editPoints: Noktaları düzenle
+    erased: İçerik silindi
     delete: Sil
     duplicate: Çoğalt
   menu:

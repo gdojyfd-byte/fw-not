@@ -23,6 +23,7 @@ import 'package:saber/components/canvas/canvas_image.dart';
 import 'package:saber/components/canvas/image/editor_image.dart';
 import 'package:saber/components/canvas/save_indicator.dart';
 import 'package:saber/components/editor/pen_cursor_region.dart';
+import 'package:saber/components/editor/planet_layer.dart';
 import 'package:saber/components/editor/read_only_banner.dart';
 import 'package:saber/components/editor/shape_handles.dart';
 import 'package:saber/components/theming/adaptive_alert_dialog.dart';
@@ -49,6 +50,7 @@ import 'package:saber/data/tools/hold_shape_config.dart';
 import 'package:saber/data/tools/laser_pointer.dart';
 import 'package:saber/data/tools/pen.dart';
 import 'package:saber/data/tools/pencil.dart';
+import 'package:saber/data/tools/planet_lasso.dart';
 import 'package:saber/data/tools/select.dart';
 import 'package:saber/data/tools/shape_pen.dart';
 import 'package:saber/i18n/strings.g.dart';
@@ -159,6 +161,8 @@ class EditorState extends State<Editor> {
   }();
   Tool get currentTool => _currentTool;
   set currentTool(Tool tool) {
+    _leaveOrbit();
+    _disarm();
     _holdLine?.cancel();
     _stopSelectionTimer();
     _shape = null;
@@ -364,6 +368,10 @@ class EditorState extends State<Editor> {
 
     _stopSelectionTimer();
     _shape = null;
+    _disarm();
+    _hideUndo();
+    _effect?.clear();
+    if (historic is! HistoricMove) _leaveOrbit();
     switch (historic) {
       case (final HistoricReshape historic):
         historic.stroke.restoreShape(historic.before);
@@ -539,7 +547,163 @@ class EditorState extends State<Editor> {
   Stroke? _shape;
   Stroke? _copiedShape;
 
+  final _planetLayers = Expando<GlobalKey<PlanetLayerState>>();
+  GlobalKey<PlanetLayerState>? _effectKey;
+  PlanetLayerState? get _effect => _effectKey?.currentState;
+  PlanetLoop? _armed;
+  Timer? _window;
+  Pen? _returnPen;
+  PlanetLoop? _selectedLoop;
+  HistoricDelete? _erased;
+  Timer? _undoTimer;
+
+  void _disarm() {
+    _window?.cancel();
+    _armed = null;
+  }
+
+  void _leaveOrbit() {
+    if (_returnPen == null) return;
+    Select.currentSelect.unselect();
+    _currentTool = _returnPen!;
+    _returnPen = null;
+    _selectedLoop = null;
+    _effect?.clear();
+  }
+
+  void _selectInside(
+    PlanetLoop loop,
+    SelectResult contents,
+    EditorPage page,
+    double scale,
+  ) {
+    _disarm();
+    _returnPen = currentTool as Pen;
+    _selectedLoop = loop;
+    final select = Select.currentSelect;
+    select.selectResult = contents.copyWith(orbit: true);
+    select.doneSelecting = true;
+    _currentTool = select;
+    page.strokes.remove(loop.stroke);
+    history.recordChange(HistoricDelete(strokes: [loop.stroke], images: []));
+    _effect?.complete(loop, contents, scale);
+    autosaveAfterDelay();
+  }
+
+  void _editBoundary() {
+    final loop = _selectedLoop!;
+    final result = Select.currentSelect.selectResult;
+    final index = result.pageIndex;
+    final page = coreInfo.pages[index];
+    final shift = result.path.getBounds().center - loop.path.getBounds().center;
+    final boundary = loop.stroke;
+    final last = history.canUndo ? history.peekUndo() : null;
+    if (last is HistoricDelete && last.strokes.singleOrNull == boundary) {
+      undo();
+    } else {
+      _leaveOrbit();
+      final restored = boundary.copy()
+        ..page = page
+        ..pageIndex = index
+        ..shift(shift);
+      page.insertStroke(restored);
+      history.recordChange(HistoricAdd(strokes: [restored], images: []));
+      page.redrawStrokes();
+      autosaveAfterDelay();
+      setState(() => _shape = restored);
+      return;
+    }
+    setState(() => _shape = boundary);
+  }
+
+  void _hideUndo() {
+    _undoTimer?.cancel();
+    _erased = null;
+  }
+
+  void _undoErase() {
+    final item = _erased;
+    if (item == null || !history.canUndo) return;
+    if (identical(history.peekUndo(), item)) {
+      undo();
+      return;
+    }
+    // Writing can continue immediately. Never undo the user's newer ink
+    // from the four-second action.
+    _hideUndo();
+    final page = item.strokes.first.page;
+    if (page is! EditorPage || !coreInfo.pages.contains(page)) return;
+    final index = coreInfo.pages.indexOf(page);
+    for (final stroke in item.strokes) {
+      stroke.pageIndex = index;
+      page.insertStroke(stroke);
+    }
+    for (final image in item.images) {
+      image.pageIndex = index;
+      image.newImage = true;
+      page.images.add(image);
+    }
+    history.recordChange(item.reverse());
+    page.redrawStrokes();
+    _effect?.clear();
+    setState(() {});
+    autosaveAfterDelay();
+  }
+
+  void _recordPenStroke(EditorPage page, Stroke stroke, List<Offset>? raw) {
+    final loop = _armed;
+    _disarm();
+    final box = page.renderBox;
+    final enabled =
+        stows.circleErase.value &&
+        PlanetLoop.pen(stroke.toolId) &&
+        box != null &&
+        box.attached;
+    final scale = enabled ? box.getTransformTo(null).approxScale : 1.0;
+    final last = history.canUndo ? history.peekUndo() : null;
+    final canErase =
+        enabled &&
+        loop != null &&
+        last is HistoricAdd &&
+        last.strokes.singleOrNull == loop.stroke &&
+        page.strokes.contains(loop.stroke) &&
+        (stroke.geometry == null || stroke.geometry!.kind == .line) &&
+        loop.cuts(
+          stroke.geometry != null ? stroke.positions : raw ?? stroke.positions,
+          scale,
+        ) &&
+        loop.path.getBounds().shortestSide * scale >= PlanetLoop.minimum;
+    final inside = canErase ? loop.contents(page) : null;
+    history.recordChange(HistoricAdd(strokes: [stroke], images: []));
+    if (inside == null) {
+      page.insertStroke(stroke);
+      if (enabled) {
+        _armed = PlanetLoop.detect(stroke, scale);
+        if (_armed != null) _window = Timer(PlanetLoop.window, _disarm);
+      }
+      return;
+    }
+    final deleted = HistoricDelete(
+      strokes: [...inside.strokes, loop!.stroke, stroke],
+      images: inside.images,
+    );
+    final removed = deleted.strokes.toSet();
+    page.strokes.removeWhere(removed.contains);
+    page.images.removeWhere(inside.images.contains);
+    history.recordChange(deleted);
+    lastSeenPointerCount = 0;
+    _hideUndo();
+    _erased = deleted;
+    _undoTimer = Timer(PlanetLoop.undoDuration, () {
+      if (mounted) setState(_hideUndo);
+    });
+    _effectKey = _planetLayers[page];
+    _effect?.complete(loop, inside, scale, slash: stroke);
+    page.redrawStrokes();
+  }
+
   void _stopSelectionTimer() {
+    if (_selectionTimer != null) _effect?.release();
     _selectionTimer?.cancel();
     _selectionTimer = null;
     _selectionPointer = null;
@@ -550,11 +714,30 @@ class EditorState extends State<Editor> {
       if (!_selectionStylus) _stopSelectionTimer();
       return;
     }
+    if (_returnPen != null &&
+        event.kind == .touch &&
+        !stows.editorFingerDrawing.value &&
+        !_consumedHold &&
+        lastSeenPointerCount == 0) {
+      final selection = Select.currentSelect.selectResult;
+      final index = onWhichPageIsFocalPoint(event.position);
+      if (index == null ||
+          index != selection.pageIndex ||
+          !selection.path.contains(
+            coreInfo.pages[index].renderBox!.globalToLocal(event.position),
+          )) {
+        setState(_leaveOrbit);
+      }
+      return;
+    }
     if (_consumedHold ||
         Pen.currentStroke != null ||
         _shape != null ||
         coreInfo.readOnly ||
-        !HoldLine.appliesTo(currentTool.toolId, stows.editShapes.value))
+        !HoldLine.appliesTo(
+          currentTool.toolId,
+          stows.editShapes.value || stows.circleSelect.value,
+        ))
       return;
     final index = onWhichPageIsFocalPoint(event.position);
     if (index == null) return;
@@ -567,24 +750,57 @@ class EditorState extends State<Editor> {
                 ) -
                 local)
             .distance;
-    final hit = page.strokes.reversed
-        .where((s) => s.hitsGeometry(local, tolerance))
-        .firstOrNull;
+    final scale = box.getTransformTo(null).approxScale;
+    PlanetLoop? orbit;
+    Stroke? target;
+    for (final stroke in page.strokes.reversed) {
+      if (!PlanetLoop.pen(stroke.toolId) && stroke.editableGeometry == null)
+        continue;
+      if (!stroke.hitsInk(local, tolerance)) continue;
+      if (stows.circleSelect.value) {
+        final loop = PlanetLoop.detect(stroke, scale);
+        if (loop != null && loop.contents(page) != null) {
+          orbit = loop;
+          target = stroke;
+          break;
+        }
+      }
+      if (stows.editShapes.value && stroke.editableGeometry != null) {
+        target = stroke;
+        break;
+      }
+    }
+    final hit = target;
     if (hit == null) return;
+    if (orbit != null) {
+      _effectKey = _planetLayers[page];
+      _effect?.hold(orbit, scale);
+    }
     _selectionStart = event.position;
     _selectionPointer = event.pointer;
     _selectionStylus = event.kind == .stylus || event.kind == .invertedStylus;
     _selectionTimer = Timer(HoldConfig.selectionDelay, () {
-      _stopSelectionTimer();
+      _selectionTimer = null;
+      _selectionPointer = null;
+      final inside = orbit?.contents(page);
       if (!mounted ||
           !box.attached ||
           !page.strokes.contains(hit) ||
-          onWhichPageIsFocalPoint(event.position) != index)
+          onWhichPageIsFocalPoint(event.position) != index ||
+          (orbit != null && inside == null)) {
+        _effect?.release();
         return;
+      }
       _holdLine?.cancel();
       _consumedHold = Pen.currentStroke != null;
       Pen.currentStroke = null;
-      setState(() => _shape = hit);
+      setState(() {
+        if (inside != null) {
+          _selectInside(orbit!, inside, page, scale);
+        } else {
+          _shape = hit;
+        }
+      });
       page.redrawStrokes();
     });
   }
@@ -732,6 +948,32 @@ class EditorState extends State<Editor> {
             child: canvas,
           ),
         ),
+        if (_erased != null)
+          Positioned(
+            bottom: 16,
+            left: 0,
+            right: 0,
+            child: Center(
+              child: Material(
+                elevation: 4,
+                color: ColorScheme.of(context).surfaceContainerHigh,
+                borderRadius: BorderRadius.circular(26),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(t.editor.selectionBar.erased),
+                      TextButton(
+                        onPressed: _undoErase,
+                        child: Text(t.editor.toolbar.undo),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
         if (!coreInfo.readOnly &&
             selected != null &&
             page != null &&
@@ -814,6 +1056,16 @@ class EditorState extends State<Editor> {
   void onDrawStart(ScaleStartDetails details) {
     final page = coreInfo.pages[dragPageIndex!];
     final position = page.renderBox!.globalToLocal(details.focalPoint);
+    if (_returnPen != null) {
+      final selected = Select.currentSelect.selectResult;
+      if (selected.pageIndex != dragPageIndex ||
+          !selected.path.contains(position)) {
+        _consumedHold = true;
+        setState(_leaveOrbit);
+        return;
+      }
+      _effect?.clear();
+    }
     if (_selectionTimer == null) history.canRedo = false;
     _holdLine?.cancel();
     _holdLine = null;
@@ -1064,6 +1316,9 @@ class EditorState extends State<Editor> {
             stows.autoStraightenLines.value &&
             currentTool is! ShapePen &&
             live.isStraightLine();
+        final raw = _armed == null
+            ? null
+            : live?.dynamics?.raw ?? live?.positions;
         final newStroke = (currentTool as Pen).onDragEnd();
         if (newStroke == null || newStroke.isEmpty) return;
 
@@ -1072,8 +1327,7 @@ class EditorState extends State<Editor> {
         }
 
         createPage(newStroke.pageIndex);
-        page.insertStroke(newStroke);
-        history.recordChange(HistoricAdd(strokes: [newStroke], images: []));
+        _recordPenStroke(page, newStroke, raw);
       } else if (currentTool is Eraser) {
         final erased = (currentTool as Eraser).onDragEnd();
         if (stylusButtonWasPressed || stows.disableEraserAfterUse.value) {
@@ -1738,7 +1992,10 @@ class EditorState extends State<Editor> {
         onDrawStart: onDrawStart,
         onDrawUpdate: onDrawUpdate,
         onDrawEnd: onDrawEnd,
-        onDrawInterrupted: () => _holdLine?.cancel(),
+        onDrawInterrupted: () {
+          if (Pen.currentStroke != null) _disarm();
+          _holdLine?.cancel();
+        },
         onHovering: onHovering,
         onHoveringEnd: onHoveringEnd,
         onStylusButtonChanged: onStylusButtonChanged,
@@ -1805,6 +2062,9 @@ class EditorState extends State<Editor> {
             if (mounted) setState(() {});
           },
           currentTool: currentTool,
+          editPoints: _selectedLoop?.stroke.geometry != null
+              ? _editBoundary
+              : null,
           duplicateSelection: () {
             final select = currentTool as Select;
             if (!select.doneSelecting) return;
@@ -1823,7 +2083,7 @@ class EditorState extends State<Editor> {
               final duplicatedImages = images.map((image) {
                 return image.copy()
                   ..id = coreInfo.nextImageId++
-                  ..dstRect.shift(duplicationFeedbackOffset);
+                  ..dstRect = image.dstRect.shift(duplicationFeedbackOffset);
               }).toList();
 
               page.strokes.addAll(duplicatedStrokes);
@@ -1852,6 +2112,7 @@ class EditorState extends State<Editor> {
 
             setState(() {
               _deleteSelection(select.selectResult);
+              _leaveOrbit();
               select.unselect();
             });
           },
@@ -2169,6 +2430,10 @@ class EditorState extends State<Editor> {
       textEditing: currentTool == Tool.textEditing,
       coreInfo: coreInfo,
       currentStroke: currentStroke,
+      overlay: PlanetLayer(
+        key: _planetLayers[page] ??= GlobalKey<PlanetLayerState>(),
+        page: page,
+      ),
       currentStrokeDetectedShape:
           currentTool is ShapePen && currentStroke != null
           ? ShapePen.detectedShape
@@ -2365,6 +2630,9 @@ class EditorState extends State<Editor> {
   void dispose() {
     _holdLine?.cancel();
     _stopSelectionTimer();
+    _hideUndo();
+    _disarm();
+    if (_returnPen != null) Select.currentSelect.unselect();
     unawaited(_cleanUpAsync());
 
     DynamicMaterialApp.removeFullscreenListener(_setState);

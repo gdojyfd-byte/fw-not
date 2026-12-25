@@ -169,6 +169,16 @@ class Stows {
     true,
     volatile: !_isOnMainIsolate,
   );
+  final circleSelect = PlainStow(
+    'circleSelect',
+    true,
+    volatile: !_isOnMainIsolate,
+  );
+  final circleErase = PlainStow(
+    'circleErase',
+    true,
+    volatile: !_isOnMainIsolate,
+  );
   final editShapes = PlainStow('editShapes', true, volatile: !_isOnMainIsolate);
   final holdShapes = PlainStow('holdShapes', true, volatile: !_isOnMainIsolate);
   final autoStraightenLines = PlainStow(

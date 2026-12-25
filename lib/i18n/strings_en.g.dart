@@ -728,6 +728,12 @@ class Translations$settings$prefLabels$en {
 	/// en: 'Hold to draw shapes'
 	String get holdShapes => 'Hold to draw shapes';
 
+	/// en: 'Circle to select'
+	String get circleSelect => 'Circle to select';
+
+	/// en: 'Strike through a circle to erase'
+	String get circleErase => 'Strike through a circle to erase';
+
 	/// en: 'Hold to edit shapes'
 	String get editShapes => 'Hold to edit shapes';
 
@@ -1310,6 +1316,12 @@ class Translations$editor$selectionBar$en {
 	final Translations _root; // ignore: unused_field
 
 	// Translations
+
+	/// en: 'Edit points'
+	String get editPoints => 'Edit points';
+
+	/// en: 'Content deleted'
+	String get erased => 'Content deleted';
 
 	/// en: 'Delete'
 	String get delete => 'Delete';

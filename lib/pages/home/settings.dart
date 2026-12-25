@@ -553,6 +553,16 @@ class _SettingsPageState extends State<SettingsPage> {
                   pref: stows.holdShapes,
                 ),
                 SettingsSwitch(
+                  title: t.settings.prefLabels.circleSelect,
+                  icon: Icons.gesture,
+                  pref: stows.circleSelect,
+                ),
+                SettingsSwitch(
+                  title: t.settings.prefLabels.circleErase,
+                  icon: Icons.remove_circle_outline,
+                  pref: stows.circleErase,
+                ),
+                SettingsSwitch(
                   title: t.settings.prefLabels.editShapes,
                   subtitle: t.settings.prefDescriptions.editShapes,
                   icon: Icons.edit_outlined,

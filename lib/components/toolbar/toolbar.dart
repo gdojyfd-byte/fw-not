@@ -46,6 +46,7 @@ class Toolbar extends StatefulWidget {
     required this.toggleFingerDrawing,
     required this.pickPhoto,
     required this.paste,
+    this.editPoints,
     required this.duplicateSelection,
     required this.deleteSelection,
     required this.exportAsSba,
@@ -74,6 +75,7 @@ class Toolbar extends StatefulWidget {
 
   final VoidCallback paste;
 
+  final VoidCallback? editPoints;
   final VoidCallback duplicateSelection;
   final VoidCallback deleteSelection;
 
@@ -192,6 +194,9 @@ class _ToolbarState extends State<Toolbar> {
       _ => null,
     };
 
+    if (widget.currentTool != Select.currentSelect &&
+        toolOptionsType.value == .select)
+      toolOptionsType.value = .hide;
     if (widget.currentTool == Select.currentSelect) {
       // Enable selection bar only when selection is done
       toolOptionsType.value = Select.currentSelect.doneSelecting
@@ -240,6 +245,7 @@ class _ToolbarState extends State<Toolbar> {
                 setTool: widget.setTool,
               ),
               .select => SelectionBar(
+                editPoints: widget.editPoints,
                 duplicateSelection: widget.duplicateSelection,
                 deleteSelection: widget.deleteSelection,
               ),
