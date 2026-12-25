@@ -53,6 +53,8 @@ class CanvasPainter extends CustomPainter {
 
     _drawHighlighterStrokes(canvas, canvasRect);
     _drawNonHighlighterStrokes(canvas);
+    // Keep idle pages and exports on the original, single paint pass.
+    if (currentStroke == null) paintOverlay(canvas, size);
   }
 
   void paintOverlay(Canvas canvas, Size size) {
@@ -65,7 +67,10 @@ class CanvasPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(CanvasPainter oldDelegate) {
-    return invert != oldDelegate.invert ||
+    return (currentStroke == null) != (oldDelegate.currentStroke == null) ||
+        laserStrokes.isNotEmpty ||
+        oldDelegate.laserStrokes.isNotEmpty ||
+        invert != oldDelegate.invert ||
         strokeCount != oldDelegate.strokeCount ||
         strokes != oldDelegate.strokes ||
         currentSelection != oldDelegate.currentSelection ||
@@ -338,16 +343,17 @@ class InkLayers extends StatelessWidget {
             child: child,
           ),
         ),
-        Positioned.fill(
-          child: IgnorePointer(
-            child: RepaintBoundary(
-              child: CustomPaint(
-                painter: LiveInkPainter(painter),
-                willChange: true,
+        if (painter.currentStroke != null)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: RepaintBoundary(
+                child: CustomPaint(
+                  painter: LiveInkPainter(painter),
+                  willChange: true,
+                ),
               ),
             ),
           ),
-        ),
       ],
     ),
   );
