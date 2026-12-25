@@ -110,6 +110,12 @@ class _Translations$settings$tr extends Translations$settings$en {
 	@override late final _Translations$settings$layoutSizes$tr layoutSizes = _Translations$settings$layoutSizes$tr._(_root);
 	@override late final _Translations$settings$accentColorPicker$tr accentColorPicker = _Translations$settings$accentColorPicker$tr._(_root);
 	@override String get systemLanguage => 'Sistem dili';
+	@override List<String> get dockCorners => [
+		'Sol üst',
+		'Sağ üst',
+		'Sağ alt',
+		'Sol alt',
+	];
 	@override List<String> get axisDirections => [
 		'Üst',
 		'Sağ',
@@ -685,6 +691,7 @@ class _Translations$editor$toolbar$tr extends Translations$editor$toolbar$en {
 	final TranslationsTr _root; // ignore: unused_field
 
 	// Translations
+	@override String get moveDock => 'Araç çubuğunu taşımak için basılı tutup sürükleyin';
 	@override String get toggleColors => 'Renklere geç (Ctrl C)';
 	@override String get select => 'Seç';
 	@override String get toggleEraser => 'Silgiyi aktifleştir (Ctrl E)';

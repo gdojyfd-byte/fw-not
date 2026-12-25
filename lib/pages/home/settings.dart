@@ -22,6 +22,7 @@ import 'package:saber/components/theming/adaptive_alert_dialog.dart';
 import 'package:saber/components/theming/adaptive_toggle_buttons.dart';
 import 'package:saber/components/theming/saber_theme.dart';
 import 'package:saber/components/theming/uni_icon.dart';
+import 'package:saber/data/editor/dock_position.dart';
 import 'package:saber/data/file_manager/file_manager.dart';
 import 'package:saber/data/flavor_config.dart';
 import 'package:saber/data/is_this_a_test.dart';
@@ -90,9 +91,9 @@ abstract class _SettingsStows {
   );
 
   static final editorToolbarAlignment = TransformedStow(
-    stows.editorToolbarAlignment,
-    (AxisDirection value) => value.index,
-    (int value) => AxisDirection.values[value],
+    stows.editorDock,
+    (String name) => DockPosition.fromName(name).index,
+    (int index) => DockPosition.values[index].name,
   );
 }
 
@@ -125,17 +126,29 @@ class _SettingsPageState extends State<SettingsPage> {
   bool get usesMaterialByDefault =>
       !usesCupertinoByDefault && !usesYaruByDefault;
 
+  String _dockLabel(int index) => index < 4
+      ? t.settings.axisDirections[index]
+      : t.settings.dockCorners[index - 4];
+
   static const cupertinoDirectionIcons = [
     CupertinoIcons.arrow_up_to_line,
     CupertinoIcons.arrow_right_to_line,
     CupertinoIcons.arrow_down_to_line,
     CupertinoIcons.arrow_left_to_line,
+    CupertinoIcons.arrow_up_left,
+    CupertinoIcons.arrow_up_right,
+    CupertinoIcons.arrow_down_right,
+    CupertinoIcons.arrow_down_left,
   ];
   static const materialDirectionIcons = [
     Icons.north,
     Icons.east,
     Icons.south,
     Icons.west,
+    Icons.north_west,
+    Icons.north_east,
+    Icons.south_east,
+    Icons.south_west,
   ];
 
   @override
@@ -423,10 +436,9 @@ class _SettingsPageState extends State<SettingsPage> {
                 SettingsSubtitle(subtitle: t.settings.prefCategories.editor),
                 SettingsSelection(
                   title: t.settings.prefLabels.editorToolbarAlignment,
-                  subtitle:
-                      t.settings.axisDirections[_SettingsStows
-                          .editorToolbarAlignment
-                          .value],
+                  subtitle: _dockLabel(
+                    _SettingsStows.editorToolbarAlignment.value,
+                  ),
                   iconBuilder: (num i) {
                     if (i is! int || i >= materialDirectionIcons.length)
                       return null;
@@ -435,17 +447,17 @@ class _SettingsPageState extends State<SettingsPage> {
                         : materialDirectionIcons[i];
                   },
                   pref: _SettingsStows.editorToolbarAlignment,
-                  optionsWidth: 60,
+                  optionsWidth: 48,
+                  optionsHeight: 48,
                   options: [
-                    for (final AxisDirection direction in AxisDirection.values)
+                    for (final direction in DockPosition.values)
                       ToggleButtonsOption(
                         direction.index,
                         Icon(
                           cupertino
                               ? cupertinoDirectionIcons[direction.index]
                               : materialDirectionIcons[direction.index],
-                          semanticLabel:
-                              t.settings.axisDirections[direction.index],
+                          semanticLabel: _dockLabel(direction.index),
                         ),
                       ),
                   ],

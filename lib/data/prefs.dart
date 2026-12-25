@@ -9,6 +9,7 @@ import 'package:saber/components/home/home_layout_button.dart';
 import 'package:saber/components/home/sort_button.dart';
 import 'package:saber/components/navbar/responsive_navbar.dart';
 import 'package:saber/data/codecs/base64_codec.dart';
+import 'package:saber/data/editor/dock_position.dart';
 import 'package:saber/data/editor/recent_colors.dart';
 import 'package:saber/data/flavor_config.dart';
 import 'package:saber/data/quota.dart';
@@ -129,6 +130,22 @@ class Stows {
     codec: const EnumCodec(AxisDirection.values),
     volatile: !_isOnMainIsolate,
   );
+  // An empty key means the old alignment has never been imported. Keep
+  // the old key intact for Saber and store names independent of enum order.
+  final editorDock = PlainStow('editorDock', '', volatile: !_isOnMainIsolate);
+
+  Future<void> loadEditorDock() async {
+    await Future.wait([
+      editorToolbarAlignment.waitUntilRead(),
+      editorDock.waitUntilRead(),
+    ]);
+    if (editorDock.value.isEmpty) {
+      editorDock.value = editorToolbarAlignment.value.name;
+    }
+  }
+
+  DockPosition get dockPosition => DockPosition.fromName(editorDock.value);
+
   final editorToolbarShowInFullscreen = PlainStow(
     'editorToolbarShowInFullscreen',
     true,

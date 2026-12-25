@@ -137,6 +137,12 @@ class Translations$settings$en {
 	/// en: 'Auto'
 	String get systemLanguage => 'Auto';
 
+	List<String> get dockCorners => [
+		'Top left',
+		'Top right',
+		'Bottom right',
+		'Bottom left',
+	];
 	List<String> get axisDirections => [
 		'Top',
 		'Right',
@@ -1094,6 +1100,9 @@ class Translations$editor$toolbar$en {
 	final Translations _root; // ignore: unused_field
 
 	// Translations
+
+	/// en: 'Hold and drag to move the toolbar'
+	String get moveDock => 'Hold and drag to move the toolbar';
 
 	/// en: 'Toggle colors (Ctrl C)'
 	String get toggleColors => 'Toggle colors (Ctrl C)';

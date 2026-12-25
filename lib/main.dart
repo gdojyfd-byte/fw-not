@@ -94,6 +94,7 @@ Future<void> appRunner(List<String> args) async {
     if (DynamicMaterialApp.useYaruTitlebar)
       YaruWindowTitleBar.ensureInitialized(),
     stows.loadPenFeels(),
+    stows.loadEditorDock(),
     stows.locale.waitUntilRead(),
     stows.url.waitUntilRead(),
     stows.allowInsecureConnections.waitUntilRead(),
