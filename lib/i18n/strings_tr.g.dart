@@ -459,6 +459,8 @@ class _Translations$settings$prefLabels$tr extends Translations$settings$prefLab
 	@override String get autosave => 'Otomatik kayıt';
 	@override String get shapeRecognitionDelay => 'Şekil tanıma gecikmesi';
 	@override String get holdToStraighten => 'Basılı tutunca düzelt';
+	@override String get holdShapes => 'Basılı tutunca şekilleri düzelt';
+	@override String get editShapes => 'Basılı tutunca şekilleri düzenle';
 	@override String get autoStraightenLines => 'Çizgileri otomatik düzleştir';
 	@override String get customDataDir => 'Özel Saber klasörü';
 	@override String get sentry => 'Hata raporlama';
@@ -484,6 +486,8 @@ class _Translations$settings$prefDescriptions$tr extends Translations$settings$p
 	@override String get autosave => 'Kısa bir bekleme sonrasında otomatik kaydet, ya da asla';
 	@override String get shapeRecognitionDelay => 'Çizilen şekilleri tanımlama sıklığını belirler';
 	@override String get holdToStraighten => 'Dolma veya tükenmez kalemi sabit tutup çizginin ucunu sürükleyin. Bu ayar açıkken kalemi kaldırmak çizgiyi düzeltmez.';
+	@override String get holdShapes => 'Kenarları düzeltmek, elips veya parabol çizmek için kalemi sabit tutun.';
+	@override String get editShapes => 'Noktaları düzenlemek için şeklin veya çizginin üzerinde basılı tutun.';
 	@override String get autoStraightenLines => 'Şekil aracını kullanmadığınızda da çizgileri düzleştirir';
 	@override String get shouldAlwaysAlertForUpdates => 'Güncelleme mevcut olduğu gibi bana haber ver';
 	@override late final _Translations$settings$prefDescriptions$sentry$tr sentry = _Translations$settings$prefDescriptions$sentry$tr._(_root);

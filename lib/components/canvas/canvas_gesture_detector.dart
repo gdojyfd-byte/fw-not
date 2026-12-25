@@ -408,7 +408,11 @@ class CanvasGestureDetectorState extends State<CanvasGestureDetector> {
         transformation;
   }
 
+  int? _stylus;
+  final _palms = <int>{};
+
   void _listenerPointerEvent(PointerEvent event) {
+    if (_palms.contains(event.pointer)) return;
     final isStylus =
         event.kind == PointerDeviceKind.stylus ||
         event.kind == PointerDeviceKind.invertedStylus;
@@ -467,6 +471,8 @@ class CanvasGestureDetectorState extends State<CanvasGestureDetector> {
   }
 
   void _listenerPointerUpEvent(PointerEvent event) {
+    if (_palms.remove(event.pointer)) return;
+    if (event.pointer == _stylus) _stylus = null;
     widget.updatePointerData(event.kind, null);
     if (stylusButtonWasPressed) {
       stylusButtonWasPressed = false;
@@ -482,11 +488,22 @@ class CanvasGestureDetectorState extends State<CanvasGestureDetector> {
       children: [
         Listener(
           onPointerDown: (event) {
-            // A new contact interrupts any hold already in progress.
+            if (_stylus != null) {
+              _palms.add(event.pointer);
+              return;
+            }
+            if (event.kind == .stylus || event.kind == .invertedStylus) {
+              _stylus = event.pointer;
+            }
             widget.onDrawInterrupted();
             _listenerPointerEvent(event);
           },
-          onPointerCancel: (_) => widget.onDrawInterrupted(),
+          onPointerCancel: (event) {
+            if (_palms.remove(event.pointer)) return;
+            if (_stylus != null && event.pointer != _stylus) return;
+            _stylus = null;
+            widget.onDrawInterrupted();
+          },
           onPointerMove: _listenerPointerEvent,
           onPointerUp: _listenerPointerUpEvent,
           onPointerHover: _listenerPointerHoverEvent,

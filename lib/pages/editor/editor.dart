@@ -23,6 +23,7 @@ import 'package:saber/components/canvas/canvas_image.dart';
 import 'package:saber/components/canvas/image/editor_image.dart';
 import 'package:saber/components/canvas/save_indicator.dart';
 import 'package:saber/components/editor/read_only_banner.dart';
+import 'package:saber/components/editor/shape_handles.dart';
 import 'package:saber/components/theming/adaptive_alert_dialog.dart';
 import 'package:saber/components/theming/adaptive_icon.dart';
 import 'package:saber/components/theming/dynamic_material_app.dart';
@@ -43,6 +44,7 @@ import 'package:saber/data/tools/_tool.dart';
 import 'package:saber/data/tools/eraser.dart';
 import 'package:saber/data/tools/highlighter.dart';
 import 'package:saber/data/tools/hold_line.dart';
+import 'package:saber/data/tools/hold_shape_config.dart';
 import 'package:saber/data/tools/laser_pointer.dart';
 import 'package:saber/data/tools/pen.dart';
 import 'package:saber/data/tools/pencil.dart';
@@ -157,6 +159,8 @@ class EditorState extends State<Editor> {
   Tool get currentTool => _currentTool;
   set currentTool(Tool tool) {
     _holdLine?.cancel();
+    _stopSelectionTimer();
+    _shape = null;
     _currentTool = tool;
     if (tool is! Eraser) _lastNonEraserTool = tool;
     stows.lastTool.value = tool.toolId;
@@ -357,7 +361,13 @@ class EditorState extends State<Editor> {
       historic = history.undo();
     }
 
+    _stopSelectionTimer();
+    _shape = null;
     switch (historic) {
+      case (final HistoricReshape historic):
+        historic.stroke.restoreShape(historic.before);
+        coreInfo.pages[historic.stroke.pageIndex].redrawStrokes();
+
       case (final HistoricAdd historic):
         for (final stroke in historic.strokes) {
           coreInfo.pages[stroke.pageIndex].strokes.remove(stroke);
@@ -475,6 +485,7 @@ class EditorState extends State<Editor> {
       case (final HistoricColorChange historic):
         for (final entry in historic.colorChanges.entries) {
           entry.key.color = entry.value.previous;
+          coreInfo.pages[entry.key.pageIndex].redrawStrokes();
         }
 
       case (final HistoricBackgroundPatternChange historic):
@@ -519,6 +530,225 @@ class EditorState extends State<Editor> {
 
   var isHovering = true;
   HoldLine? _holdLine;
+  Timer? _selectionTimer;
+  int? _selectionPointer;
+  late Offset _selectionStart;
+  var _selectionStylus = false;
+  var _consumedHold = false;
+  Stroke? _shape;
+  Stroke? _copiedShape;
+
+  void _stopSelectionTimer() {
+    _selectionTimer?.cancel();
+    _selectionTimer = null;
+    _selectionPointer = null;
+  }
+
+  void _checkShape(PointerDownEvent event) {
+    if (_selectionPointer != null) {
+      if (!_selectionStylus) _stopSelectionTimer();
+      return;
+    }
+    if (_consumedHold ||
+        Pen.currentStroke != null ||
+        _shape != null ||
+        coreInfo.readOnly ||
+        !HoldLine.appliesTo(currentTool.toolId, stows.editShapes.value))
+      return;
+    final index = onWhichPageIsFocalPoint(event.position);
+    if (index == null) return;
+    final page = coreInfo.pages[index];
+    final box = page.renderBox!;
+    final local = box.globalToLocal(event.position);
+    final tolerance =
+        (box.globalToLocal(
+                  event.position + const Offset(HoldConfig.hitRadius, 0),
+                ) -
+                local)
+            .distance;
+    final hit = page.strokes.reversed
+        .where((s) => s.hitsGeometry(local, tolerance))
+        .firstOrNull;
+    if (hit == null) return;
+    _selectionStart = event.position;
+    _selectionPointer = event.pointer;
+    _selectionStylus = event.kind == .stylus || event.kind == .invertedStylus;
+    _selectionTimer = Timer(HoldConfig.selectionDelay, () {
+      _stopSelectionTimer();
+      if (!mounted ||
+          !box.attached ||
+          !page.strokes.contains(hit) ||
+          onWhichPageIsFocalPoint(event.position) != index)
+        return;
+      _holdLine?.cancel();
+      _consumedHold = Pen.currentStroke != null;
+      Pen.currentStroke = null;
+      setState(() => _shape = hit);
+      page.redrawStrokes();
+    });
+  }
+
+  void _selectionMotion(PointerEvent event) {
+    if (event.pointer != _selectionPointer) return;
+    if (event is PointerMoveEvent &&
+        (event.position - _selectionStart).distance <= HoldConfig.jitter)
+      return;
+    _stopSelectionTimer();
+    // The pen has kept the original samples. Reveal them on this frame.
+    if (event is PointerMoveEvent && Pen.currentStroke != null) {
+      history.canRedo = false;
+      setState(() {});
+    }
+  }
+
+  void _deleteSelection(SelectResult selection) {
+    final page = coreInfo.pages[selection.pageIndex];
+    for (final stroke in selection.strokes) {
+      page.strokes.remove(stroke);
+    }
+    for (final image in selection.images) {
+      page.images.remove(image);
+    }
+    history.recordChange(
+      HistoricDelete(strokes: selection.strokes, images: selection.images),
+    );
+    page.redrawStrokes();
+    autosaveAfterDelay();
+  }
+
+  void _colorSelection(List<Stroke> strokes, Color color) {
+    if (strokes.isEmpty) return;
+    final changes = <Stroke, Change<Color>>{};
+    for (final stroke in strokes) {
+      changes[stroke] = Change(previous: stroke.color, current: color);
+      stroke.color = color;
+    }
+    history.recordChange(
+      HistoricColorChange(
+        pageIndex: strokes.first.pageIndex,
+        colorChanges: changes,
+      ),
+    );
+    coreInfo.pages[strokes.first.pageIndex].redrawStrokes();
+    autosaveAfterDelay();
+  }
+
+  Widget _shapeOverlay(Stroke stroke, EditorPage page) {
+    final selection = SelectResult(
+      pageIndex: stroke.pageIndex,
+      strokes: [stroke],
+      images: [],
+      path: stroke.highQualityPath,
+      pageIndexStart: stroke.pageIndex,
+    );
+    void remove() => setState(() {
+      _shape = null;
+      _deleteSelection(selection);
+    });
+    return ShapeHandles(
+      key: ObjectKey(stroke),
+      stroke: stroke,
+      pageBox: page.renderBox!,
+      onDismiss: () => setState(() => _shape = null),
+      redraw: page.redrawStrokes,
+      onCommit: (before) {
+        history.recordChange(
+          HistoricReshape(stroke: stroke, before: before, after: stroke.copy()),
+        );
+        setState(() {});
+        autosaveAfterDelay();
+      },
+      onColor: (color) => setState(() {
+        stows.recentColors.save(color);
+        _colorSelection(selection.strokes, color);
+      }),
+      onDelete: remove,
+      onCopy: (cut) {
+        _copiedShape = stroke.copy();
+        if (cut) {
+          remove();
+        } else {
+          setState(() => _shape = null);
+        }
+      },
+    );
+  }
+
+  void _pasteShape() {
+    final index = currentPageIndex;
+    final page = coreInfo.pages[index];
+    final copy = _copiedShape!.copy()
+      ..pageIndex = index
+      ..page = page;
+    final box = page.renderBox;
+    if (box == null) return;
+    final canvas =
+        _canvasGestureDetectorKey.currentContext!.findRenderObject()
+            as RenderBox;
+    final visible = Rect.fromPoints(
+      box.globalToLocal(canvas.localToGlobal(Offset.zero)),
+      box.globalToLocal(
+        canvas.localToGlobal(canvas.size.bottomRight(Offset.zero)),
+      ),
+    ).intersect(Offset.zero & page.size);
+    if (visible.isEmpty) return;
+    copy.shift(visible.center - copy.highQualityPath.getBounds().center);
+    page.insertStroke(copy);
+    history.recordChange(HistoricAdd(strokes: [copy], images: []));
+    setState(() => _shape = copy);
+    page.redrawStrokes();
+    autosaveAfterDelay();
+  }
+
+  Widget _withShapeEditing(Widget canvas) {
+    final selected = _shape;
+    final page = selected == null
+        ? null
+        : coreInfo.pages.elementAtOrNull(selected.pageIndex);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Listener(
+          onPointerDown: _checkShape,
+          onPointerMove: _selectionMotion,
+          onPointerCancel: _selectionMotion,
+          onPointerUp: _selectionMotion,
+          child: canvas,
+        ),
+        if (!coreInfo.readOnly &&
+            selected != null &&
+            page != null &&
+            page.renderBox?.attached == true &&
+            page.strokes.contains(selected))
+          _shapeOverlay(selected, page)
+        else if (_copiedShape != null && !coreInfo.readOnly)
+          Positioned(
+            bottom: 12,
+            right: 12,
+            child: Material(
+              elevation: 3,
+              borderRadius: BorderRadius.circular(20),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.content_paste),
+                    tooltip: MaterialLocalizations.of(context).pasteButtonLabel,
+                    onPressed: _pasteShape,
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close),
+                    tooltip: MaterialLocalizations.of(context).closeButtonLabel,
+                    onPressed: () => setState(() => _copiedShape = null),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
   int? dragPageIndex;
   PointerDeviceKind? currentPointerKind;
   double? currentPressure;
@@ -567,7 +797,7 @@ class EditorState extends State<Editor> {
   void onDrawStart(ScaleStartDetails details) {
     final page = coreInfo.pages[dragPageIndex!];
     final position = page.renderBox!.globalToLocal(details.focalPoint);
-    history.canRedo = false;
+    if (_selectionTimer == null) history.canRedo = false;
     _holdLine?.cancel();
     _holdLine = null;
 
@@ -580,12 +810,14 @@ class EditorState extends State<Editor> {
       );
       if (HoldLine.appliesTo(
         currentTool.toolId,
-        stows.holdToStraighten.value,
+        stows.holdToStraighten.value || stows.holdShapes.value,
       )) {
         _holdLine = HoldLine(
           Pen.currentStroke!,
           details.focalPoint,
           page.redrawStrokes,
+          lines: stows.holdToStraighten.value,
+          shapes: stows.holdShapes.value,
         );
       }
     } else if (currentTool is Eraser) {
@@ -622,6 +854,7 @@ class EditorState extends State<Editor> {
   }
 
   void onDrawUpdate(ScaleUpdateDetails details) {
+    if (_consumedHold) return;
     if (dragPageIndex == null) {
       return;
     }
@@ -782,6 +1015,11 @@ class EditorState extends State<Editor> {
     final hold = _holdLine;
     hold?.cancel();
     _holdLine = null;
+    if (_consumedHold) {
+      _consumedHold = false;
+      lastSeenPointerCount = 0;
+      return;
+    }
     if (dragPageIndex == null) {
       return;
     }
@@ -793,7 +1031,8 @@ class EditorState extends State<Editor> {
         if (newStroke == null) return;
         if (newStroke.isEmpty) return;
 
-        if (hold == null &&
+        if (newStroke.geometry == null &&
+            hold?.lines != true &&
             stows.autoStraightenLines.value &&
             currentTool is! ShapePen &&
             newStroke.isStraightLine()) {
@@ -1458,42 +1697,44 @@ class EditorState extends State<Editor> {
         stows.editorToolbarAlignment.value == .left ||
         stows.editorToolbarAlignment.value == .right;
 
-    final Widget canvas = CanvasGestureDetector(
-      key: _canvasGestureDetectorKey,
-      filePath: coreInfo.filePath,
-      isDrawGesture: isDrawGesture,
-      onInteractionEnd: onInteractionEnd,
-      onDrawStart: onDrawStart,
-      onDrawUpdate: onDrawUpdate,
-      onDrawEnd: onDrawEnd,
-      onDrawInterrupted: () => _holdLine?.cancel(),
-      onHovering: onHovering,
-      onHoveringEnd: onHoveringEnd,
-      onStylusButtonChanged: onStylusButtonChanged,
-      updatePointerData: updatePointerData,
-      undo: undo,
-      redo: redo,
-      pages: coreInfo.pages,
-      initialPageIndex: coreInfo.initialPageIndex,
-      pageBuilder: pageBuilder,
-      isTextEditing: () => currentTool == Tool.textEditing,
-      placeholderPageBuilder: (BuildContext context, int pageIndex) {
-        return Canvas(
-          path: coreInfo.filePath,
-          page: coreInfo.pages[pageIndex],
-          pageIndex: 0,
-          textEditing: false,
-          coreInfo: EditorCoreInfo.placeholder,
-          currentStroke: null,
-          currentStrokeDetectedShape: null,
-          currentSelection: null,
-          placeholder: true,
-          setAsBackground: null,
-          currentTool: currentTool,
-          currentScale: double.minPositive,
-        );
-      },
-      transformationController: _transformationController,
+    final Widget canvas = _withShapeEditing(
+      CanvasGestureDetector(
+        key: _canvasGestureDetectorKey,
+        filePath: coreInfo.filePath,
+        isDrawGesture: isDrawGesture,
+        onInteractionEnd: onInteractionEnd,
+        onDrawStart: onDrawStart,
+        onDrawUpdate: onDrawUpdate,
+        onDrawEnd: onDrawEnd,
+        onDrawInterrupted: () => _holdLine?.cancel(),
+        onHovering: onHovering,
+        onHoveringEnd: onHoveringEnd,
+        onStylusButtonChanged: onStylusButtonChanged,
+        updatePointerData: updatePointerData,
+        undo: undo,
+        redo: redo,
+        pages: coreInfo.pages,
+        initialPageIndex: coreInfo.initialPageIndex,
+        pageBuilder: pageBuilder,
+        isTextEditing: () => currentTool == Tool.textEditing,
+        placeholderPageBuilder: (BuildContext context, int pageIndex) {
+          return Canvas(
+            path: coreInfo.filePath,
+            page: coreInfo.pages[pageIndex],
+            pageIndex: 0,
+            textEditing: false,
+            coreInfo: EditorCoreInfo.placeholder,
+            currentStroke: null,
+            currentStrokeDetectedShape: null,
+            currentSelection: null,
+            placeholder: true,
+            setAsBackground: null,
+            currentTool: currentTool,
+            currentScale: double.minPositive,
+          );
+        },
+        transformationController: _transformationController,
+      ),
     );
 
     final readonlyBanner = ReadOnlyBanner(
@@ -1578,23 +1819,8 @@ class EditorState extends State<Editor> {
             }
 
             setState(() {
-              final page = coreInfo.pages[select.selectResult.pageIndex];
-              final strokes = select.selectResult.strokes;
-              final images = select.selectResult.images;
-
-              for (final stroke in strokes) {
-                page.strokes.remove(stroke);
-              }
-              for (final image in images) {
-                page.images.remove(image);
-              }
-
+              _deleteSelection(select.selectResult);
               select.unselect();
-
-              history.recordChange(
-                HistoricDelete(strokes: strokes, images: images),
-              );
-              autosaveAfterDelay();
             });
           },
           setColor: (color) {
@@ -1611,24 +1837,7 @@ class EditorState extends State<Editor> {
                 // Changes color of selected strokes
                 final select = currentTool as Select;
                 if (select.doneSelecting) {
-                  final strokes = select.selectResult.strokes;
-
-                  final colorChanges = <Stroke, Change<Color>>{};
-                  for (final stroke in strokes) {
-                    colorChanges[stroke] = Change(
-                      previous: stroke.color,
-                      current: color,
-                    );
-                    stroke.color = color;
-                  }
-
-                  history.recordChange(
-                    HistoricColorChange(
-                      pageIndex: strokes.first.pageIndex,
-                      colorChanges: colorChanges,
-                    ),
-                  );
-                  autosaveAfterDelay();
+                  _colorSelection(select.selectResult.strokes, color);
                 }
               }
             });
@@ -1716,7 +1925,10 @@ class EditorState extends State<Editor> {
         return PopScope(
           canPop: savingState == .saved,
           onPopInvokedWithResult: (didPop, _) {
-            if (didPop) _holdLine?.cancel();
+            if (didPop) {
+              _holdLine?.cancel();
+              _stopSelectionTimer();
+            }
             switch (savingState) {
               case .waitingToSave:
                 assert(!didPop);
@@ -1914,7 +2126,8 @@ class EditorState extends State<Editor> {
 
   Widget pageBuilder(BuildContext context, int pageIndex) {
     final page = coreInfo.pages[pageIndex];
-    final currentStroke = Pen.currentStroke?.pageIndex == pageIndex
+    final currentStroke =
+        _selectionTimer == null && Pen.currentStroke?.pageIndex == pageIndex
         ? Pen.currentStroke
         : null;
     return Canvas(
@@ -2119,6 +2332,7 @@ class EditorState extends State<Editor> {
   @override
   void dispose() {
     _holdLine?.cancel();
+    _stopSelectionTimer();
     unawaited(_cleanUpAsync());
 
     DynamicMaterialApp.removeFullscreenListener(_setState);

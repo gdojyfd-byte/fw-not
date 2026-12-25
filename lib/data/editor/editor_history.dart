@@ -274,3 +274,14 @@ class const HistoricBackgroundPatternChange({
   HistoricBackgroundPatternChange reverse() =>
       .new(pageIndex: pageIndex, change: change.reverse());
 }
+
+/// One completed handle drag, including the pre-edit legacy stroke if any.
+class const HistoricReshape({
+  required final Stroke stroke,
+  required final Stroke before,
+  required final Stroke after,
+}) extends Historic {
+  @override
+  HistoricReshape reverse() =>
+      .new(stroke: stroke, before: after, after: before);
+}

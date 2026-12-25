@@ -125,6 +125,8 @@ settings:
     autosave: Auto-save
     shapeRecognitionDelay: Shape recognition delay
     holdToStraighten: Hold to straighten
+    holdShapes: Hold to draw shapes
+    editShapes: Hold to edit shapes
     autoStraightenLines: Auto straighten lines
     customDataDir: Custom Saber folder
     sentry: Error reporting
@@ -145,6 +147,8 @@ settings:
     autosave: Auto-save after a short delay, or never
     shapeRecognitionDelay: How often to update the shape preview
     holdToStraighten: With the fountain or ballpoint pen, hold still and drag the end. This replaces straightening on lift.
+    holdShapes: Hold the pen still to straighten edges or draw an ellipse or parabola.
+    editShapes: Hold on a shape or line to edit its points.
     autoStraightenLines: Straightens long lines without having to use the shape pen
     shouldAlwaysAlertForUpdates: Tell me about updates as soon as they're available
     sentry:

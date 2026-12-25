@@ -725,6 +725,12 @@ class Translations$settings$prefLabels$en {
 	/// en: 'Hold to straighten'
 	String get holdToStraighten => 'Hold to straighten';
 
+	/// en: 'Hold to draw shapes'
+	String get holdShapes => 'Hold to draw shapes';
+
+	/// en: 'Hold to edit shapes'
+	String get editShapes => 'Hold to edit shapes';
+
 	/// en: 'Auto straighten lines'
 	String get autoStraightenLines => 'Auto straighten lines';
 
@@ -780,6 +786,12 @@ class Translations$settings$prefDescriptions$en {
 
 	/// en: 'With the fountain or ballpoint pen, hold still and drag the end. This replaces straightening on lift.'
 	String get holdToStraighten => 'With the fountain or ballpoint pen, hold still and drag the end. This replaces straightening on lift.';
+
+	/// en: 'Hold the pen still to straighten edges or draw an ellipse or parabola.'
+	String get holdShapes => 'Hold the pen still to straighten edges or draw an ellipse or parabola.';
+
+	/// en: 'Hold on a shape or line to edit its points.'
+	String get editShapes => 'Hold on a shape or line to edit its points.';
 
 	/// en: 'Straightens long lines without having to use the shape pen'
 	String get autoStraightenLines => 'Straightens long lines without having to use the shape pen';
