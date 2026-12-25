@@ -1,0 +1,37 @@
+name: Flutter front buffer probe
+on:
+  push:
+    branches: [feature/low-latency]
+    paths: ['scripts/ink_probe/**', '.github/workflows/ink-probe.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    if: github.repository == 'gdojyfd-byte/fw-not'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [29, 35]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: adil192/setup-flutter-submodule@v3
+        with:
+          flutter-path: submodules/flutter
+          no-save-caches: true
+      - name: Build isolated Flutter probe
+        run: |
+          export JAVA_HOME="$JAVA_HOME_25_X64"
+          flutter create --platforms=android --org dev.fwnotes "$RUNNER_TEMP/inkprobe"
+          cd "$RUNNER_TEMP/inkprobe"
+          cp "$GITHUB_WORKSPACE/scripts/ink_probe/main.dart" lib/
+          cp "$GITHUB_WORKSPACE/scripts/ink_probe/MainActivity.kt" android/app/src/main/kotlin/dev/fwnotes/inkprobe/
+          echo 'dependencies { implementation("androidx.graphics:graphics-core:1.0.4"); implementation("androidx.input:input-motionprediction:1.0.1") }' >> android/app/build.gradle.kts
+          flutter build apk --debug --target-platform android-x64
+      - name: Check composed frames
+        env:
+          API: ${{ matrix.api }}
+        run: bash scripts/ink_probe/run.sh
