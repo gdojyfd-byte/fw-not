@@ -300,6 +300,13 @@ editor:
     stability: Çizgi sabitleme
     reset: Varsayılana dön
     drawHold: Çiz ve tut
+    cursor: İmleç
+    matchPen: Kalemle aynı
+    fixed: Sabit
+    diameter: Çap
+    cursorBlack: Siyah
+    inkColor: Kalem rengi
+    opacity: Opaklık
   colors:
     colorPicker: Renk seçici
     customBrightnessHue: Seçili $b $h

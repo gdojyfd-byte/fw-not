@@ -1,10 +1,12 @@
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:saber/components/editor/pen_cursor_region.dart';
 import 'package:saber/components/toolbar/ink_preview.dart';
 import 'package:saber/data/prefs.dart';
 import 'package:saber/data/tools/highlighter.dart';
 import 'package:saber/data/tools/pen.dart';
+import 'package:saber/data/tools/pen_cursor.dart';
 import 'package:saber/data/tools/pen_feel.dart';
 import 'package:saber/data/tools/pencil.dart';
 import 'package:saber/data/tools/shape_pen.dart';
@@ -165,12 +167,18 @@ class _PenModalState<T extends Pen> extends State<PenModal<T>> {
                             stows.holdShapes.value = value;
                           }),
                         ),
+                        const Divider(),
+                        _cursorSettings(pen),
                         TextButton.icon(
                           icon: const Icon(Icons.restore),
                           label: Text(labels.reset),
-                          onPressed: () => update(
-                            fountain ? PenFeel.fountain : PenFeel.original,
-                          ),
+                          onPressed: () {
+                            stows.penCursors[pen.toolId]!.value =
+                                const PenCursor();
+                            update(
+                              fountain ? PenFeel.fountain : PenFeel.original,
+                            );
+                          },
                         ),
                       ],
                     ),
@@ -181,6 +189,96 @@ class _PenModalState<T extends Pen> extends State<PenModal<T>> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _cursorSettings(Pen pen) {
+    final labels = t.editor.penOptions;
+    final pref = stows.penCursors[pen.toolId]!;
+    final config = pref.value;
+    void change(PenCursor value) => setState(() => pref.value = value);
+    Widget choice(
+      String left,
+      String right,
+      bool selected,
+      ValueChanged<bool> select,
+    ) => SegmentedButton<bool>(
+      showSelectedIcon: false,
+      segments: [
+        ButtonSegment(value: false, label: Text(left)),
+        ButtonSegment(value: true, label: Text(right)),
+      ],
+      selected: {selected},
+      onSelectionChanged: (values) => select(values.single),
+    );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SwitchListTile.adaptive(
+          contentPadding: EdgeInsets.zero,
+          title: Text(labels.cursor),
+          value: config.enabled,
+          onChanged: (value) => change(config.copyWith(enabled: value)),
+        ),
+        if (config.enabled) ...[
+          ColoredBox(
+            color: Colors.blueGrey.shade200,
+            child: ClipRect(
+              child: CustomPaint(
+                painter: TipPainter(
+                  config,
+                  pen.color,
+                  config.diameter(pen.options.size, 1),
+                ),
+                child: SizedBox(
+                  width: double.infinity,
+                  height:
+                      config.diameter(pen.options.size, 1).clamp(42, 200) + 8,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          choice(
+            labels.matchPen,
+            labels.fixed,
+            config.fixed,
+            (value) => change(config.copyWith(fixed: value)),
+          ),
+          if (config.fixed)
+            _slider(
+              labels.diameter,
+              config.pixels,
+              (v) => change(config.copyWith(pixels: v)),
+              min: 2,
+              max: 40,
+              divisions: 38,
+              unit: ' px',
+            )
+          else
+            _slider(
+              labels.diameter,
+              config.factor,
+              (v) => change(config.copyWith(factor: v)),
+              min: .5,
+              max: 2,
+              divisions: 150,
+            ),
+          choice(
+            labels.cursorBlack,
+            labels.inkColor,
+            config.useInk,
+            (value) => change(config.copyWith(useInk: value)),
+          ),
+          _slider(
+            labels.opacity,
+            config.opacity,
+            (v) => change(config.copyWith(opacity: v)),
+            min: .2,
+            divisions: 80,
+          ),
+        ],
+      ],
     );
   }
 

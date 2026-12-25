@@ -300,6 +300,13 @@ editor:
     stability: Stroke stabilization
     reset: Reset to defaults
     drawHold: Draw and hold
+    cursor: Cursor
+    matchPen: Match pen
+    fixed: Fixed
+    diameter: Diameter
+    cursorBlack: Black
+    inkColor: Pen color
+    opacity: Opacity
   colors:
     colorPicker: Color picker
     customBrightnessHue: Custom $b $h

@@ -22,6 +22,7 @@ import 'package:saber/components/canvas/canvas_gesture_detector.dart';
 import 'package:saber/components/canvas/canvas_image.dart';
 import 'package:saber/components/canvas/image/editor_image.dart';
 import 'package:saber/components/canvas/save_indicator.dart';
+import 'package:saber/components/editor/pen_cursor_region.dart';
 import 'package:saber/components/editor/read_only_banner.dart';
 import 'package:saber/components/editor/shape_handles.dart';
 import 'package:saber/components/theming/adaptive_alert_dialog.dart';
@@ -700,6 +701,16 @@ class EditorState extends State<Editor> {
     autosaveAfterDelay();
   }
 
+  double? _cursorScale(Offset global) {
+    final index = onWhichPageIsFocalPoint(global);
+    if (index == null) return null;
+    final page = coreInfo.pages[index];
+    final box = page.renderBox!;
+    final point = box.globalToLocal(global);
+    if (page.images.any((image) => image.dstRect.contains(point))) return null;
+    return box.getTransformTo(null).approxScale;
+  }
+
   Widget _withShapeEditing(Widget canvas) {
     final selected = _shape;
     final page = selected == null
@@ -713,7 +724,13 @@ class EditorState extends State<Editor> {
           onPointerMove: _selectionMotion,
           onPointerCancel: _selectionMotion,
           onPointerUp: _selectionMotion,
-          child: canvas,
+          child: PenCursorRegion(
+            pen: !coreInfo.readOnly && selected == null && currentTool is Pen
+                ? currentTool as Pen
+                : null,
+            scaleAt: _cursorScale,
+            child: canvas,
+          ),
         ),
         if (!coreInfo.readOnly &&
             selected != null &&

@@ -15,6 +15,7 @@ import 'package:saber/data/quota.dart';
 import 'package:saber/data/sentry/sentry_consent.dart';
 import 'package:saber/data/tools/highlighter.dart';
 import 'package:saber/data/tools/pen.dart';
+import 'package:saber/data/tools/pen_cursor.dart';
 import 'package:saber/data/tools/pen_feel.dart';
 import 'package:sbn/canvas_background_pattern.dart';
 import 'package:sbn/tool_id.dart';
@@ -253,6 +254,15 @@ class Stows {
     ToolId.highlighter,
     ToolId.shapePen,
   ];
+  final penCursors = {
+    for (final id in pens)
+      id: PlainStow.json(
+        'cursor.${id.id}',
+        const PenCursor(),
+        fromJson: PenCursor.fromJson,
+        volatile: !_isOnMainIsolate,
+      ),
+  };
   final penFeels = {
     for (final id in pens)
       id: PlainStow.json(
@@ -271,6 +281,7 @@ class Stows {
     await Future.wait([
       _feelMigrated.waitUntilRead(),
       lastFountainPenOptions.waitUntilRead(),
+      for (final pref in penCursors.values) pref.waitUntilRead(),
       for (final pref in penFeels.values) pref.waitUntilRead(),
     ]);
     if (_feelMigrated.value) return;

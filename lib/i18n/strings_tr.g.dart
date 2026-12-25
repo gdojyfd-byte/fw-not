@@ -719,6 +719,13 @@ class _Translations$editor$penOptions$tr extends Translations$editor$penOptions$
 	@override String get stability => 'Çizgi sabitleme';
 	@override String get reset => 'Varsayılana dön';
 	@override String get drawHold => 'Çiz ve tut';
+	@override String get cursor => 'İmleç';
+	@override String get matchPen => 'Kalemle aynı';
+	@override String get fixed => 'Sabit';
+	@override String get diameter => 'Çap';
+	@override String get cursorBlack => 'Siyah';
+	@override String get inkColor => 'Kalem rengi';
+	@override String get opacity => 'Opaklık';
 }
 
 // Path: editor.colors

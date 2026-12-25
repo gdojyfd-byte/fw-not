@@ -1160,6 +1160,27 @@ class Translations$editor$penOptions$en {
 
 	/// en: 'Draw and hold'
 	String get drawHold => 'Draw and hold';
+
+	/// en: 'Cursor'
+	String get cursor => 'Cursor';
+
+	/// en: 'Match pen'
+	String get matchPen => 'Match pen';
+
+	/// en: 'Fixed'
+	String get fixed => 'Fixed';
+
+	/// en: 'Diameter'
+	String get diameter => 'Diameter';
+
+	/// en: 'Black'
+	String get cursorBlack => 'Black';
+
+	/// en: 'Pen color'
+	String get inkColor => 'Pen color';
+
+	/// en: 'Opacity'
+	String get opacity => 'Opacity';
 }
 
 // Path: editor.colors
