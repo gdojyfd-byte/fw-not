@@ -173,25 +173,55 @@ void main() {
     },
   );
 
-  testWidgets(
-    'rounded U becomes a symmetric curve even through coincident tips',
-    (tester) async {
-      begin(roundedU);
-      await tester.pump(HoldLine.delay);
-      expect(stroke.geometry?.kind, GeometryKind.parabola);
-      final initial = stroke.geometry!.anchors;
-      final depth = (initial[1] - initial.last / 2).distance;
-      for (final p in [b, o, d, const Offset(-10, -30)]) {
-        hold.update(p, p, null);
-        final v = stroke.geometry!.anchors;
-        expect(v.first, o);
-        expect(v.last, p);
-        expect((v[1] - p / 2).distance, closeTo(depth, .001));
-        expect(v[1].distance, closeTo((v[1] - p).distance, .001));
-        expect(stroke.points.every((p) => p.isFinite), isTrue);
-      }
-    },
-  );
+  test('fit a quadratic with unequal endpoint heights and a vertical bend', () {
+    const start = Offset.zero,
+        control = Offset(100, -220),
+        end = Offset(200, 60);
+    final samples = [
+      for (var i = 0; i <= 150; i++)
+        start * pow(1 - i / 150, 2).toDouble() +
+            control * (2 * (1 - i / 150) * i / 150) +
+            end * pow(i / 150, 2).toDouble(),
+    ];
+    final curve = HoldRecognizer(1).recognize(samples)!;
+    expect(curve.kind, GeometryKind.parabola);
+    expect(curve.anchors.first, start);
+    expect(curve.anchors.last, end);
+    expect((curve.anchors[1] - const Offset(100, -95)).distance, lessThan(2));
+  });
+
+  test('moving the tip holds the Bezier control and is reversible', () {
+    final curve = HoldGeometry(.parabola, [
+      o,
+      const Offset(50, -80),
+      const Offset(100, 0),
+    ]);
+    final moved = curve.moveParabolaPoint(2, const Offset(140, 40));
+    expect(moved.anchors, [o, const Offset(60, -70), const Offset(140, 40)]);
+    expect(
+      moved.moveParabolaPoint(2, curve.anchors.last).anchors,
+      curve.anchors,
+    );
+  });
+
+  testWidgets('rounded U keeps its control even through coincident tips', (
+    tester,
+  ) async {
+    begin(roundedU);
+    await tester.pump(HoldLine.delay);
+    expect(stroke.geometry?.kind, GeometryKind.parabola);
+    final initial = stroke.geometry!.anchors;
+    final control = initial[1] * 2 - initial.last / 2;
+    for (final p in [b, o, d, const Offset(-10, -30), initial.last]) {
+      hold.update(p, p, null);
+      final v = stroke.geometry!.anchors;
+      expect(v.first, o);
+      expect(v.last, p);
+      expect((v[1] * 2 - p / 2 - control).distance, lessThan(.001));
+      if (p == initial.last) expect(v, initial);
+      expect(stroke.points.every((p) => p.isFinite), isTrue);
+    }
+  });
 
   testWidgets('O U V L Z 0 7 stay ink without a hold or below minimum size', (
     tester,

@@ -41,6 +41,16 @@ class HoldGeometry {
     rotation: rotation,
   );
 
+  /// B(.5) = (start + end) / 4 + control / 2. Always use the
+  /// gesture's original anchors, including when the ends coincide.
+  HoldGeometry moveParabolaPoint(int index, Offset target) {
+    assert(kind == .parabola);
+    final next = [...anchors];
+    if (index != 1) next[1] += (target - anchors[index]) / 4;
+    next[index] = target;
+    return HoldGeometry(kind, next);
+  }
+
   Offset ovalPoint(double angle) {
     final x = radii.dx * cos(angle), y = radii.dy * sin(angle);
     return anchors.first +

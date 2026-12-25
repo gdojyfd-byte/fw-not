@@ -107,17 +107,7 @@ class HoldLine {
         ),
       );
     } else if (original.kind == .parabola) {
-      final chord = tip - a.first;
-      final bend = a[1] - (a.first + a.last) / 2;
-      // Rotate the original depth with the chord. Even coincident ends
-      // have a well-defined fallback and can immediately separate again.
-      final angle = chord == Offset.zero
-          ? 0.0
-          : chord.direction - (a.last - a.first).direction;
-      final vertex =
-          (a.first + tip) / 2 +
-          Offset.fromDirection(bend.direction + angle, bend.distance);
-      stroke.setGeometry(HoldGeometry(.parabola, [a.first, vertex, tip]));
+      stroke.setGeometry(original.moveParabolaPoint(2, tip));
     } else {
       final fixed = original.kind.closed ? a : a.sublist(0, a.length - 1);
       final radius = _closed ? HoldConfig.reopen : HoldConfig.close;

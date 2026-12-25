@@ -242,6 +242,35 @@ class HoldRecognizer {
     if (sqrt(error / p.length) > HoldConfig.curveError &&
         sqrt(roundedError / p.length) > HoldConfig.roundedError)
       return null;
-    return HoldGeometry(.parabola, [a, (a + b) / 2 + v * depth, b]);
+    return _fitParabola(p);
+  }
+
+  // Samples are spaced by arc length, not by the Bezier parameter. Alternate
+  // least squares for the control point with projection onto the fitted curve.
+  HoldGeometry _fitParabola(List<Offset> p) {
+    final a = p.first, b = p.last;
+    final times = List.generate(p.length, (i) => i / (p.length - 1));
+    var control = Offset.zero;
+    for (var pass = 0; pass < 16; pass++) {
+      var numerator = Offset.zero;
+      var denominator = 0.0;
+      for (var i = 1; i < p.length - 1; i++) {
+        final t = times[i], s = 1 - t, w = 2 * s * t;
+        numerator += (p[i] - a * (s * s) - b * (t * t)) * w;
+        denominator += w * w;
+      }
+      if (denominator == 0) break;
+      control = numerator / denominator;
+      for (var i = 1; i < p.length - 1; i++) {
+        final t = times[i], s = 1 - t;
+        final tangent = ((control - a) * s + (b - control) * t) * 2;
+        if (tangent.distanceSquared == 0) continue;
+        final residual =
+            p[i] - a * (s * s) - control * (2 * s * t) - b * (t * t);
+        times[i] = (t + _dot(residual, tangent) / tangent.distanceSquared)
+            .clamp(times[i - 1], times[i + 1]);
+      }
+    }
+    return HoldGeometry(.parabola, [a, (a + b) / 4 + control / 2, b]);
   }
 }
