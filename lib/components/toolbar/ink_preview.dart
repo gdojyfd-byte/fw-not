@@ -33,6 +33,7 @@ class InkPreview extends CustomPainter {
         samples.add(PointVector.fromOffset(offset: point, pressure: p));
       }
     }
+    if (feel.active) ink.finish(options);
     final outline = getStroke(samples, options: options);
     if (outline.isEmpty) return;
     canvas.save();

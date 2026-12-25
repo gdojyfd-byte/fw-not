@@ -714,6 +714,8 @@ class _Translations$editor$penOptions$tr extends Translations$editor$penOptions$
 
 	// Translations
 	@override String get size => 'Boyut';
+	@override String get natural => 'Doğal';
+	@override String get fountain => 'Dolma';
 	@override String get sharpness => 'Uç keskinliği';
 	@override String get sensitivity => 'Basınç duyarlılığı';
 	@override String get stability => 'Çizgi sabitleme';

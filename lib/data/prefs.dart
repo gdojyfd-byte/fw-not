@@ -267,8 +267,10 @@ class Stows {
     for (final id in pens)
       id: PlainStow.json(
         'feel.${id.id}',
-        id == ToolId.fountainPen ? PenFeel.fountain : PenFeel.original,
-        fromJson: PenFeel.fromJson,
+        id == ToolId.fountainPen ? PenFeel.natural : PenFeel.original,
+        fromJson: id == ToolId.fountainPen
+            ? PenFeel.readFountain
+            : PenFeel.fromJson,
         volatile: !_isOnMainIsolate,
       ),
   };

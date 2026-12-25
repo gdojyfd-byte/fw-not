@@ -1146,6 +1146,12 @@ class Translations$editor$penOptions$en {
 	/// en: 'Size'
 	String get size => 'Size';
 
+	/// en: 'Natural'
+	String get natural => 'Natural';
+
+	/// en: 'Fountain'
+	String get fountain => 'Fountain';
+
 	/// en: 'Tip sharpness'
 	String get sharpness => 'Tip sharpness';
 

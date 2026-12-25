@@ -20,6 +20,7 @@ class PenFeel {
     this.stability = 0,
     this.active = false,
   });
+  static const natural = PenFeel(stability: .6, active: true);
   static const fountain = PenFeel(sharpness: 1, stability: .6, active: true);
   static const original = PenFeel();
   final double sharpness, pressure, stability;
@@ -40,10 +41,26 @@ class PenFeel {
           isComplete: previousDefault.isComplete,
         ) ==
         previousDefault;
-    return same ? fountain : original;
+    return same ? natural : original;
+  }
+
+  bool matches(PenFeel other) =>
+      active == other.active &&
+      sharpness == other.sharpness &&
+      stability == other.stability &&
+      pressure == other.pressure;
+
+  // Only the exact v1 default changes. A deliberately selected Fountain
+  // preset saved by newer builds must survive subsequent launches.
+  static PenFeel readFountain(Object json) {
+    final saved = PenFeel.fromJson(json);
+    return !(json as Map).containsKey('version') && saved.matches(fountain)
+        ? natural
+        : saved;
   }
 
   Map<String, dynamic> toJson() => {
+    'version': 2,
     'sharpness': sharpness,
     'pressure': pressure,
     'stability': stability,
@@ -96,8 +113,11 @@ class InkDynamics {
       if (fountain) {
         options
           ..simulatePressure = false
-          ..thinning = feel.pressure
+          ..thinning = .8 * feel.pressure
           ..smoothing = .32 * feel.stability;
+        options.end
+          ..taperEnabled = false
+          ..customTaper = null;
       }
     } else {
       final delta = point - points.last;
@@ -115,28 +135,16 @@ class InkDynamics {
       }
       _elapsed += dt;
       _length += delta.distance;
-      void taper(StrokeEndOptions end, double velocity, double widths) {
-        final factor = ((velocity - 160) / 500).clamp(0.0, 1.0);
-        final length =
-            feel.sharpness *
-            factor *
-            min(
-              options.size * widths,
-              max(0.0, _length - options.size * 1.5) * .48,
-            );
-        end
-          ..taperEnabled = length > 0
-          ..customTaper = length > 0 ? length : null;
-      }
-
-      taper(options.start, _startSpeed, 6);
-      taper(options.end, _speed, 10);
+      _taper(options.start, options.size, _startSpeed, 6);
+      if (!fountain) _taper(options.end, options.size, _speed, 10);
     }
     if (fountain) {
-      final delta = (pressure ?? .5).clamp(0.0, 1.0) - .5;
-      final target = .5 + delta * (.18 + 1.64 * delta.abs());
+      final target = (pressure ?? .5).clamp(0.0, 1.0);
+      // A short time constant rejects jitter without compressing the
+      // pressure range. Respond faster to intentional pressure steps.
+      final tau = (target - _pressure).abs() > .08 ? .004 : .012;
       _pressure +=
-          (target - _pressure) * (points.isEmpty ? 1 : 1 - exp(-dt / .019));
+          (target - _pressure) * (points.isEmpty ? 1 : 1 - exp(-dt / tau));
       pressure = _pressure;
     }
 
@@ -155,6 +163,32 @@ class InkDynamics {
     }
     points.add(PointVector.fromOffset(offset: point, pressure: pressure));
     if (feel.stability > 0) _smooth(points);
+  }
+
+  void _taper(
+    StrokeEndOptions end,
+    double size,
+    double velocity,
+    double widths,
+  ) {
+    final factor = ((velocity - 160) / 500).clamp(0.0, 1.0);
+    final length =
+        feel.sharpness *
+        factor *
+        min(size * widths, max(0.0, _length - size * 1.5) * .48);
+    end
+      ..taperEnabled = length > 0
+      ..customTaper = length > 0 ? length : null;
+  }
+
+  void finish(StrokeOptions options) {
+    if (fountain)
+      _taper(
+        options.end,
+        options.size,
+        _speed,
+        min(4, 18 / (scale * options.size)),
+      );
   }
 
   void _smooth(List<PointVector> points) {

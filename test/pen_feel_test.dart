@@ -17,7 +17,7 @@ void main() {
   });
   test('only old defaults migrate and the selected width stays intact', () {
     final old = Pen.defaultOptions.detached()..size = 13;
-    expect(PenFeel.migrate(old, Pen.defaultOptions), PenFeel.fountain);
+    expect(PenFeel.migrate(old, Pen.defaultOptions), PenFeel.natural);
     expect(old.size, 13);
     for (final custom in [
       old.detached()..streamline = .2,
@@ -25,6 +25,42 @@ void main() {
       old.detached()..start.taperEnabled = true,
     ]) {
       expect(PenFeel.migrate(custom, Pen.defaultOptions).active, isFalse);
+    }
+  });
+  test('untouched legacy feel only migrates once', () {
+    final old = PenFeel.fountain.toJson()..remove('version');
+    expect(PenFeel.readFountain(old), PenFeel.natural);
+    expect(PenFeel.readFountain({...old, 'pressure': .25}).pressure, .25);
+    expect(
+      PenFeel.readFountain(PenFeel.fountain.toJson()).matches(PenFeel.fountain),
+      isTrue,
+    );
+  });
+  test('pressure range, fast response and fixed ink behind the tip', () {
+    for (final sensitivity in [0.0, .25, .5, 1.0]) {
+      final ink = InkDynamics(
+        PenFeel.natural.adjust(pressure: sensitivity),
+        true,
+        1,
+      );
+      final options = StrokeOptions(size: 5);
+      final points = <PointVector>[];
+      void sample(int i, double p) => ink.add(
+        points,
+        options,
+        Offset(2.0 * i, sin(i * .28)),
+        p,
+        Duration(microseconds: 4167 * i),
+      );
+      double width() => 1 + 2 * options.thinning * (points.last.pressure! - .5);
+      for (var i = 0; i < 50; i++) sample(i, .3);
+      expect(width(), closeTo(1 - .32 * sensitivity, .001));
+      final fixed = points.take(32).toList();
+      sample(50, .7);
+      expect(width(), greaterThanOrEqualTo(1));
+      for (var i = 51; i < 100; i++) sample(i, .7);
+      expect(width(), closeTo(1 + .32 * sensitivity, .001));
+      expect(points.take(32), fixed);
     }
   });
   for (final stylus in [true, false]) {
@@ -70,8 +106,8 @@ void main() {
         }
 
         final fast = draw(50, 4);
-        expect(fast.options.start.taperEnabled, isTrue);
-        expect(fast.options.end.taperEnabled, isTrue);
+        expect(fast.options.start.taperEnabled, isFalse);
+        expect(fast.options.end.taperEnabled, isFalse);
         expect(
           fast.points.every((p) => (p.pressure! - .5).abs() < .012),
           isTrue,
@@ -80,7 +116,7 @@ void main() {
         expect(draw(1, 1).options.end.taperEnabled, isFalse);
         expect(draw(2, 1).options.start.taperEnabled, isFalse);
         expect(pen.options.start.taperEnabled, isFalse);
-        expect(fast.options.end.taperEnabled, isTrue);
+        expect(fast.options.end.taperEnabled, isFalse);
       },
     );
   }

@@ -295,6 +295,8 @@ editor:
     laserPointer: Laser pointer
   penOptions:
     size: Size
+    natural: Natural
+    fountain: Fountain
     sharpness: Tip sharpness
     sensitivity: Pressure sensitivity
     stability: Stroke stabilization

@@ -295,6 +295,8 @@ editor:
     laserPointer: Lazer işaretçi
   penOptions:
     size: Boyut
+    natural: Doğal
+    fountain: Dolma
     sharpness: Uç keskinliği
     sensitivity: Basınç duyarlılığı
     stability: Çizgi sabitleme

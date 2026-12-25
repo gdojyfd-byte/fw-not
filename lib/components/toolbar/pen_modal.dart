@@ -128,6 +128,21 @@ class _PenModalState<T extends Pen> extends State<PenModal<T>> {
                               ),
                             ],
                           ),
+                        if (fountain)
+                          Wrap(
+                            spacing: 8,
+                            children: [
+                              for (final (name, preset) in [
+                                (labels.natural, PenFeel.natural),
+                                (labels.fountain, PenFeel.fountain),
+                              ])
+                                ChoiceChip(
+                                  label: Text(name),
+                                  selected: feel.matches(preset),
+                                  onSelected: (_) => update(preset),
+                                ),
+                            ],
+                          ),
                         _slider(
                           labels.size,
                           pen.options.size,
@@ -176,7 +191,7 @@ class _PenModalState<T extends Pen> extends State<PenModal<T>> {
                             stows.penCursors[pen.toolId]!.value =
                                 const PenCursor();
                             update(
-                              fountain ? PenFeel.fountain : PenFeel.original,
+                              fountain ? PenFeel.natural : PenFeel.original,
                             );
                           },
                         ),

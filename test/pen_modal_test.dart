@@ -60,6 +60,17 @@ void main() {
         }
       }
       await show(fountain);
+      for (final name in [
+        t.editor.penOptions.fountain,
+        t.editor.penOptions.natural,
+      ]) {
+        await tester.tap(find.text(name));
+        await tester.pumpAndSettle();
+        expect(
+          stows.penFeels[fountain.toolId]!.value.sharpness,
+          name == t.editor.penOptions.fountain ? 1 : 0,
+        );
+      }
       tester.widget<Slider>(find.byType(Slider).at(2)).onChanged!(0);
       await tester.pump();
       expect(stows.penFeels[fountain.toolId]!.value.pressure, 0);

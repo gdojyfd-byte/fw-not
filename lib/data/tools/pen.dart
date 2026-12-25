@@ -111,6 +111,7 @@ class Pen extends Tool {
     currentStroke = null;
     if (stroke == null) return null;
 
+    if (stroke.geometry == null) stroke.dynamics?.finish(stroke.options);
     return stroke
       ..dynamics = null
       ..options.isComplete = true

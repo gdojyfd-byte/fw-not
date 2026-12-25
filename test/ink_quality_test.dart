@@ -143,7 +143,9 @@ void main() {
         expect((stroke.points.last - p).distance, 0);
       }
       expect(stroke.options.start.customTaper, greaterThan(20));
-      expect(stroke.options.end.customTaper, greaterThan(35));
+      expect(stroke.options.end.taperEnabled, isFalse);
+      stroke.dynamics!.finish(stroke.options);
+      expect(stroke.options.end.customTaper, inInclusiveRange(12, 18));
       final path = stroke.highQualityPath;
       for (var x = 16.0; x < 384; x++) {
         expect(
