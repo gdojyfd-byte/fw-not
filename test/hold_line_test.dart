@@ -7,6 +7,7 @@ import 'package:saber/data/editor/page.dart';
 import 'package:saber/data/file_manager/file_manager.dart';
 import 'package:saber/data/flavor_config.dart';
 import 'package:saber/data/prefs.dart';
+import 'package:saber/data/tools/hold_geometry.dart';
 import 'package:saber/data/tools/hold_line.dart';
 import 'package:saber/data/tools/pen.dart';
 import 'package:saber/i18n/strings.g.dart';
@@ -100,6 +101,57 @@ void main() {
     editor.undo();
     await tester.pump();
     expect(page.strokes, isEmpty);
+
+    // A second contact must not change the stylus position, finish the
+    // active stroke or cancel its timer, even if the palm is cancelled.
+    final pen = await draw();
+    await pen.moveTo(start + const Offset(120, 80));
+    final active = Pen.currentStroke!;
+    await tester.pump(const Duration(milliseconds: 400));
+    final palm = await tester.startGesture(start + const Offset(30, 100));
+    await palm.moveBy(const Offset(20, 30));
+    await palm.cancel();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(Pen.currentStroke, same(active));
+    expect(active.geometry?.kind, GeometryKind.polyline);
+    final fixed = active.geometry!.anchors.take(2).toList();
+    final finger = await tester.startGesture(start + const Offset(40, 90));
+    await pen.moveTo(start + const Offset(90, 65));
+    await finger.up();
+    expect(active.geometry!.anchors.take(2), fixed);
+    final finalInk = active.positions;
+    await pen.up();
+    await tester.pump();
+    expect(page.strokes.single.positions, finalInk);
+    editor.undo();
+    await tester.pump();
+    expect(page.strokes, isEmpty);
+
+    final cancelled = await draw();
+    final interrupted = Pen.currentStroke!;
+    await cancelled.cancel();
+    await tester.pump(HoldLine.delay);
+    expect(interrupted.geometry, isNull);
+    if (page.strokes.isNotEmpty) editor.undo();
+    await tester.pump();
+
+    final fingerDrawing = stows.editorFingerDrawing.value;
+    stows.editorFingerDrawing.value = true;
+    addTearDown(() => stows.editorFingerDrawing.value = fingerDrawing);
+    final touch = await tester.startGesture(start);
+    for (var i = 1; i <= 12; i++) {
+      await touch.moveTo(start + Offset(10.0 * i, 0));
+    }
+    final fingerStroke = Pen.currentStroke!;
+    await tester.pump(const Duration(milliseconds: 500));
+    final second = await tester.startGesture(start + const Offset(10, 100));
+    await tester.pump(HoldLine.delay);
+    expect(fingerStroke.geometry, isNull);
+    await second.up();
+    await touch.up();
+    await tester.pumpAndSettle();
+    if (page.strokes.isNotEmpty) editor.undo();
+    await tester.pump(const Duration(seconds: 1));
 
     stows.holdToStraighten.value = false;
     addTearDown(() => stows.holdToStraighten.value = true);

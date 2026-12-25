@@ -580,12 +580,14 @@ class EditorState extends State<Editor> {
       );
       if (HoldLine.appliesTo(
         currentTool.toolId,
-        stows.holdToStraighten.value,
+        stows.holdToStraighten.value || stows.holdShapes.value,
       )) {
         _holdLine = HoldLine(
           Pen.currentStroke!,
           details.focalPoint,
           page.redrawStrokes,
+          lines: stows.holdToStraighten.value,
+          shapes: stows.holdShapes.value,
         );
       }
     } else if (currentTool is Eraser) {
@@ -793,7 +795,8 @@ class EditorState extends State<Editor> {
         if (newStroke == null) return;
         if (newStroke.isEmpty) return;
 
-        if (hold == null &&
+        if (newStroke.geometry == null &&
+            hold?.lines != true &&
             stows.autoStraightenLines.value &&
             currentTool is! ShapePen &&
             newStroke.isStraightLine()) {

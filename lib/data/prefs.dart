@@ -167,6 +167,11 @@ class Stows {
     true,
     volatile: !_isOnMainIsolate,
   );
+  final holdShapes = PlainStow(
+    'holdShapes',
+    true,
+    volatile: !_isOnMainIsolate,
+  );
   final autoStraightenLines = PlainStow(
     'autoStraightenLines',
     true,

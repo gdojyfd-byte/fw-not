@@ -1114,16 +1114,53 @@ class _InteractiveCanvasViewerState extends State<InteractiveCanvasViewer>
     return Listener(
       key: _parentKey,
       onPointerSignal: _receivedPointerSignal,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque, // Necessary when panning off screen.
-        onScaleEnd: _onScaleEnd,
-        onScaleStart: _onScaleStart,
-        onScaleUpdate: _onScaleUpdate,
-        trackpadScrollCausesScale: widget.trackpadScrollCausesScale,
-        trackpadScrollToScaleFactor: Offset(0, -1 / widget.scaleFactor),
+      child: RawGestureDetector(
+        behavior: HitTestBehavior.opaque,
+        gestures: {
+          _CanvasScaleRecognizer:
+              GestureRecognizerFactoryWithHandlers<_CanvasScaleRecognizer>(
+                _CanvasScaleRecognizer.new,
+                (recognizer) {
+                  recognizer
+                    ..gestureSettings = MediaQuery.maybeGestureSettingsOf(
+                      context,
+                    )
+                    ..onEnd = _onScaleEnd
+                    ..onStart = _onScaleStart
+                    ..onUpdate = _onScaleUpdate
+                    ..trackpadScrollCausesScale =
+                        widget.trackpadScrollCausesScale
+                    ..trackpadScrollToScaleFactor = Offset(
+                      0,
+                      -1 / widget.scaleFactor,
+                    );
+                },
+              ),
+        },
         child: child,
       ),
     );
+  }
+}
+
+// Reject extra contacts before ScaleGestureRecognizer can end a stroke or
+// replace the stylus tip with the centroid of the pen and palm.
+class _CanvasScaleRecognizer extends ScaleGestureRecognizer {
+  int? _stylus;
+
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    if (_stylus != null) return;
+    if (event.kind == .stylus || event.kind == .invertedStylus) {
+      _stylus = event.pointer;
+    }
+    super.addAllowedPointer(event);
+  }
+
+  @override
+  void stopTrackingPointer(int pointer) {
+    if (_stylus == pointer) _stylus = null;
+    super.stopTrackingPointer(pointer);
   }
 }
 

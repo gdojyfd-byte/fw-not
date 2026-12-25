@@ -125,6 +125,7 @@ settings:
     autosave: Otomatik kayıt
     shapeRecognitionDelay: Şekil tanıma gecikmesi
     holdToStraighten: Basılı tutunca düzelt
+    holdShapes: Basılı tutunca şekilleri düzelt
     autoStraightenLines: Çizgileri otomatik düzleştir
     customDataDir: Özel Saber klasörü
     sentry: Hata raporlama
@@ -145,6 +146,7 @@ settings:
     autosave: Kısa bir bekleme sonrasında otomatik kaydet, ya da asla
     shapeRecognitionDelay: Çizilen şekilleri tanımlama sıklığını belirler
     holdToStraighten: Dolma veya tükenmez kalemi sabit tutup çizginin ucunu sürükleyin. Bu ayar açıkken kalemi kaldırmak çizgiyi düzeltmez.
+    holdShapes: Kenarları düzeltmek, elips veya parabol çizmek için kalemi sabit tutun.
     autoStraightenLines: Şekil aracını kullanmadığınızda da çizgileri düzleştirir
     shouldAlwaysAlertForUpdates: Güncelleme mevcut olduğu gibi bana haber ver
     sentry:

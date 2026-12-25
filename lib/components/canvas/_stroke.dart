@@ -10,6 +10,7 @@ import 'package:saber/components/canvas/_circle_stroke.dart';
 import 'package:saber/components/canvas/_rectangle_stroke.dart';
 import 'package:saber/data/extensions/list_extensions.dart';
 import 'package:saber/data/extensions/point_extensions.dart';
+import 'package:saber/data/tools/hold_geometry.dart';
 import 'package:sbn/has_size.dart';
 import 'package:sbn/tool_id.dart';
 
@@ -19,6 +20,32 @@ class Stroke {
   @visibleForTesting
   @protected
   final List<PointVector> points = [];
+
+  Offset get firstPosition => points.first;
+  List<Offset> get positions => List.unmodifiable(points);
+  HoldGeometry? _geometry;
+  HoldGeometry? get geometry => _geometry?.shift(firstPosition);
+
+  void setGeometry(HoldGeometry value) {
+    if (_geometry == null) {
+      // copyWith on StrokeOptions shares the original pen's taper settings.
+      options
+        ..start = options.start.copyWith(customTaper: null)
+        ..end = options.end.copyWith(customTaper: null)
+        ..thinning = 0
+        ..simulatePressure = false
+        ..smoothing = 0
+        ..streamline = 0
+        ..isComplete = true;
+      options.start.taperEnabled = false;
+      options.end.taperEnabled = false;
+    }
+    points
+      ..clear()
+      ..addAll(value.samples().map((p) => PointVector(p.dx, p.dy, .5)));
+    _geometry = value.shift(-firstPosition);
+    markPolygonNeedsUpdating();
+  }
 
   bool get isEmpty => points.isEmpty;
   int get length => points.length;
@@ -141,7 +168,7 @@ class Stroke {
       );
     }
 
-    return Stroke(
+    final stroke = Stroke(
       color: color,
       pressureEnabled: pressureEnabled,
       options: options,
@@ -149,11 +176,14 @@ class Stroke {
       page: page,
       toolId: toolId,
     )..points.addAll(points);
+    stroke._geometry = HoldGeometry.read(json['fwGeom'], stroke.points);
+    return stroke;
   }
   Map<String, dynamic> toJson() {
     // these json keys should not be the same as the ones in [StrokeOptions.toJson]
     return {
       'shape': null,
+      if (_geometry != null) 'fwGeom': _geometry!.toJson(),
       'p': points
           .where((point) => point.isFinite)
           .map((PointVector point) => point.toBsonBinary())
@@ -172,6 +202,7 @@ class Stroke {
       options.simulatePressure = false;
     }
 
+    _geometry = null;
     points.add(PointVector(point.dx, point.dy, pressure));
     markPolygonNeedsUpdating();
   }
@@ -183,6 +214,7 @@ class Stroke {
   }
 
   void popFirstPoint() {
+    _geometry = null;
     points.removeAt(0);
     markPolygonNeedsUpdating();
   }
@@ -199,7 +231,7 @@ class Stroke {
   ///
   /// This function does not change [_polygonNeedsUpdating].
   void optimisePoints({double thresholdMultiplier = _optimisePointsThreshold}) {
-    if (points.length <= 3) return;
+    if (_geometry != null || points.length <= 3) return;
 
     final minDistance = options.size * thresholdMultiplier;
 
@@ -374,6 +406,7 @@ class Stroke {
   void convertToLine({double snapAngle = _defaultSnapAngle}) {
     assert(points.length >= 2);
 
+    _geometry = null;
     // Use the average pressure
     final pressure = points.map((point) => point.pressure ?? 0.5).average;
     var firstPoint = PointVector.fromOffset(
@@ -408,6 +441,9 @@ class Stroke {
     );
     final (_, snapped) = snapLine(points.first, end, snapAngle: snapAngle);
     points[1] = points[2] = snapped;
+    if (_geometry?.kind == .line) {
+      _geometry = HoldGeometry(.line, [Offset.zero, snapped - points.first]);
+    }
     markPolygonNeedsUpdating();
   }
 
@@ -439,14 +475,17 @@ class Stroke {
     }
   }
 
-  Stroke copy() => Stroke(
-    color: color,
-    pressureEnabled: pressureEnabled,
-    options: options.copyWith(),
-    pageIndex: pageIndex,
-    page: page,
-    toolId: toolId,
-  )..points.addAll(points);
+  Stroke copy() =>
+      Stroke(
+          color: color,
+          pressureEnabled: pressureEnabled,
+          options: options.copyWith(),
+          pageIndex: pageIndex,
+          page: page,
+          toolId: toolId,
+        )
+        ..points.addAll(points)
+        .._geometry = _geometry;
 }
 
 class StrokeQuality {
