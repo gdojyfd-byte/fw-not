@@ -691,6 +691,8 @@ class _Translations$editor$toolbar$tr extends Translations$editor$toolbar$en {
 	final TranslationsTr _root; // ignore: unused_field
 
 	// Translations
+	@override String get lassoTouch => 'Dokunduğunu seç';
+	@override String get lassoInside => 'İçindekileri seç';
 	@override String get moveDock => 'Araç çubuğunu taşımak için sürükleyin';
 	@override String get toggleColors => 'Renklere geç (Ctrl C)';
 	@override String get select => 'Seç';

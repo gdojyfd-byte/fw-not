@@ -7,6 +7,7 @@ import 'package:saber/components/toolbar/color_bar.dart';
 import 'package:saber/components/toolbar/dock_icon.dart';
 import 'package:saber/components/toolbar/export_bar.dart';
 import 'package:saber/components/toolbar/floating_dock.dart';
+import 'package:saber/components/toolbar/lasso_options.dart';
 import 'package:saber/components/toolbar/pen_modal.dart';
 import 'package:saber/components/toolbar/selection_bar.dart';
 import 'package:saber/components/toolbar/toolbar_button.dart';
@@ -366,7 +367,7 @@ class _ToolbarState extends State<Toolbar> {
           );
         }
         return switch (toolOptionsType.value) {
-          .hide => null,
+          .hide => widget.currentTool is Select ? const LassoOptions() : null,
           .pen => PenModal(
             getTool: () => Pen.currentPen,
             setTool: widget.setTool,

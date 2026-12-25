@@ -287,6 +287,8 @@ update:
   downloadNotAvailableYet: Bu indirme platformunuz için henüz hazır değil. Lütfen daha sonra tekrar deneyiniz.
 editor:
   toolbar:
+    lassoTouch: Dokunduğunu seç
+    lassoInside: İçindekileri seç
     moveDock: Araç çubuğunu taşımak için sürükleyin
     toggleColors: Renklere geç (Ctrl C)
     select: Seç

@@ -267,40 +267,50 @@ void main() {
     );
   }
   test(
-    'fallback only when 70 percent finds nothing, and center must be inside',
+    'touch includes adjacent tips but slash never expands to adjacent writing',
     () {
       final page = EditorPage();
       final loop = PlanetLoop.detect(mark(page, oval(Offset.zero, 80)), 1)!;
-
-      final center = mark(page, segment(Offset.zero, const Offset(32, 0)));
-      var triedFallback = false, triedOutside = false;
-      // Move the same outline through the boundary. Perfect Freehand's
-      // polygon samples are not uniformly distributed along its perimeter.
-      for (final step in [const Offset(0, 1), const Offset(-1, 0)]) {
-        final edge = mark(page, oval(Offset.zero, 55));
-        page.strokes.add(edge);
-        for (var i = 0; i < 165; i++) {
-          edge.shift(step);
-          final part = Select.polygonPercentInside(
-            loop.path,
-            edge.lowQualityPolygon,
-          );
-          if (part < .5 || part > .7) continue;
-          if (loop.path.contains(edge.lowQualityPath.getBounds().center)) {
-            triedFallback = true;
-            expect(loop.contents(page)!.strokes, [edge]);
-            page.strokes.add(center);
-            expect(loop.contents(page)!.strokes, [center]);
-            page.strokes.remove(center);
-          } else {
-            triedOutside = true;
-            expect(loop.contents(page), isNull);
-          }
-        }
-        page.strokes.remove(edge);
-      }
-      expect(triedFallback, isTrue);
-      expect(triedOutside, isTrue);
+      final center = mark(page, [const Offset(-120, 0), const Offset(120, 0)])
+        ..groupId = 'g';
+      final edge = mark(page, [const Offset(95, 0), const Offset(132, 0)]);
+      final neighbor = mark(page, [const Offset(130, 0), const Offset(150, 0)])
+        ..groupId = 'g';
+      final locked = mark(page, [Offset.zero, const Offset(12, 0)])
+        ..locked = true;
+      final triangle = mark(page, [
+        const Offset(-200, 20),
+        const Offset(200, 20),
+        const Offset(0, 200),
+        const Offset(-200, 20),
+      ]);
+      page.strokes.addAll([center, edge, neighbor, locked, triangle]);
+      expect(loop.contents(page, touch: true)!.strokes, [
+        center,
+        edge,
+        neighbor,
+        triangle,
+      ]);
+      expect(loop.contents(page)!.strokes, [center, neighbor]);
+      expect(loop.contents(page, touch: true, erase: true)!.strokes, [center]);
+      expect(
+        Stroke.fromJson(
+          locked.toJson(),
+          fileVersion: 13,
+          pageIndex: 0,
+          page: page,
+        ).locked,
+        isTrue,
+      );
+      expect(
+        Stroke.fromJson(
+          center.toJson(),
+          fileVersion: 13,
+          pageIndex: 0,
+          page: page,
+        ).groupId,
+        'g',
+      );
     },
   );
   testGoldens('hints, incidental dot, palm, 8s window and undo', (

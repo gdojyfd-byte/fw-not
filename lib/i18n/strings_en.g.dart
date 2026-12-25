@@ -1101,6 +1101,12 @@ class Translations$editor$toolbar$en {
 
 	// Translations
 
+	/// en: 'Select touched'
+	String get lassoTouch => 'Select touched';
+
+	/// en: 'Select inside'
+	String get lassoInside => 'Select inside';
+
 	/// en: 'Drag to move the toolbar'
 	String get moveDock => 'Drag to move the toolbar';
 

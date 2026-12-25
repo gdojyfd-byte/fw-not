@@ -17,6 +17,19 @@ import 'package:sbn/has_size.dart';
 import 'package:sbn/tool_id.dart';
 
 class Stroke {
+  String? groupId;
+  var locked = false;
+
+  void _readSelectionFlags(Map<String, dynamic> json) {
+    if (json['fwGroup'] case final String id when id.isNotEmpty) groupId = id;
+    locked = json['fwLocked'] == true;
+  }
+
+  Map<String, dynamic> get selectionFlags => {
+    if (groupId != null) 'fwGroup': groupId,
+    if (locked) 'fwLocked': true,
+  };
+
   static final log = Logger('Stroke');
 
   @visibleForTesting
@@ -177,14 +190,14 @@ class Stroke {
           fileVersion: fileVersion,
           pageIndex: pageIndex,
           page: page,
-        );
+        ).._readSelectionFlags(json);
       case 'rect':
         return RectangleStroke.fromJson(
           json,
           fileVersion: fileVersion,
           pageIndex: pageIndex,
           page: page,
-        );
+        ).._readSelectionFlags(json);
       default:
         log.severe('Unknown shape: ${json['shape']}');
     }
@@ -231,14 +244,17 @@ class Stroke {
       );
     }
 
-    final stroke = Stroke(
-      color: color,
-      pressureEnabled: pressureEnabled,
-      options: options,
-      pageIndex: pageIndex,
-      page: page,
-      toolId: toolId,
-    )..points.addAll(points);
+    final stroke =
+        Stroke(
+            color: color,
+            pressureEnabled: pressureEnabled,
+            options: options,
+            pageIndex: pageIndex,
+            page: page,
+            toolId: toolId,
+          )
+          .._readSelectionFlags(json)
+          ..points.addAll(points);
     stroke._geometry = HoldGeometry.read(json['fwGeom'], stroke.points);
     stroke._invalidGeometry =
         json.containsKey('fwGeom') && stroke._geometry == null;
@@ -248,6 +264,7 @@ class Stroke {
     // these json keys should not be the same as the ones in [StrokeOptions.toJson]
     return {
       'shape': null,
+      ...selectionFlags,
       if (_geometry != null) 'fwGeom': _geometry!.toJson(),
       'p': points
           .where((point) => point.isFinite)

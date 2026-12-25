@@ -186,6 +186,7 @@ class Stows {
     true,
     volatile: !_isOnMainIsolate,
   );
+  final lassoTouch = PlainStow('lassoTouch', true, volatile: !_isOnMainIsolate);
   final circleSelect = PlainStow(
     'circleSelect',
     true,

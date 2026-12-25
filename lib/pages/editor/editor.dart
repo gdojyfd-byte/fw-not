@@ -724,7 +724,7 @@ class EditorState extends State<Editor> {
         );
       }
       if (issue == null) {
-        inside = loop.contents(page, ignore: _incidentalDots);
+        inside = loop.contents(page, ignore: _incidentalDots, erase: true);
         if (inside == null) issue = LassoIssue.empty;
       }
     }
@@ -795,6 +795,7 @@ class EditorState extends State<Editor> {
   SelectResult? _selectedContents(PlanetLoop loop, EditorPage page) =>
       loop.contents(
         page,
+        touch: stows.lassoTouch.value,
         ignore: loop.stroke == _armed?.stroke ? _incidentalDots : const {},
       );
 
@@ -840,6 +841,7 @@ class EditorState extends State<Editor> {
     LassoIssue? miss;
     Stroke? target;
     for (final stroke in page.strokes.reversed) {
+      if (stroke.locked) continue;
       if (!PlanetLoop.pen(stroke.toolId) && stroke.editableGeometry == null)
         continue;
       if (!stroke.hitsInk(local, orbitTolerance)) continue;
@@ -1505,7 +1507,11 @@ class EditorState extends State<Editor> {
           select.selectResult.pageIndexStart = select.selectResult.pageIndex;
         } else {
           shouldSave = false;
-          select.onDragEnd(page.strokes, page.images);
+          select.onDragEnd(
+            page.strokes,
+            page.images.where((i) => i != page.backgroundImage).toList(),
+            touch: stows.lassoTouch.value,
+          );
 
           if (select.selectResult.isEmpty) {
             Select.currentSelect.unselect();

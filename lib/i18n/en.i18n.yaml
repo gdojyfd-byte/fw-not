@@ -287,6 +287,8 @@ update:
   downloadNotAvailableYet: The download isn't available yet for your platform. Please check back shortly.
 editor:
   toolbar:
+    lassoTouch: Select touched
+    lassoInside: Select inside
     moveDock: Drag to move the toolbar
     toggleColors: Toggle colors (Ctrl C)
     select: Select

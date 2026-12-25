@@ -127,7 +127,12 @@ class PlanetLoop {
     return null;
   }
 
-  SelectResult? contents(EditorPage page, {Set<Stroke> ignore = const {}}) {
+  SelectResult? contents(
+    EditorPage page, {
+    Set<Stroke> ignore = const {},
+    bool touch = false,
+    bool erase = false,
+  }) {
     final ink = page.strokes.where((s) => s != stroke && !ignore.contains(s));
     final result = Select.inside(
       path,
@@ -136,16 +141,9 @@ class PlanetLoop {
       page.images.where(
         (image) => image is! PdfEditorImage && image != page.backgroundImage,
       ),
+      touch: !erase && touch,
+      expandGroups: !erase,
     );
-    // Never expand an already successful selection or relax the image rule.
-    if (result.isEmpty) {
-      for (final s in ink) {
-        if (path.contains(s.lowQualityPath.getBounds().center) &&
-            Select.polygonPercentInside(path, s.lowQualityPolygon) >= .5) {
-          result.strokes.add(s);
-        }
-      }
-    }
     return result.isEmpty ? null : result;
   }
 
