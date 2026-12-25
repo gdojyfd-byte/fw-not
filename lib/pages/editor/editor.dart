@@ -22,6 +22,7 @@ import 'package:saber/components/canvas/canvas_gesture_detector.dart';
 import 'package:saber/components/canvas/canvas_image.dart';
 import 'package:saber/components/canvas/image/editor_image.dart';
 import 'package:saber/components/canvas/save_indicator.dart';
+import 'package:saber/components/editor/pen_cursor_region.dart';
 import 'package:saber/components/editor/read_only_banner.dart';
 import 'package:saber/components/editor/shape_handles.dart';
 import 'package:saber/components/theming/adaptive_alert_dialog.dart';
@@ -700,6 +701,16 @@ class EditorState extends State<Editor> {
     autosaveAfterDelay();
   }
 
+  double? _cursorScale(Offset global) {
+    final index = onWhichPageIsFocalPoint(global);
+    if (index == null) return null;
+    final page = coreInfo.pages[index];
+    final box = page.renderBox!;
+    final point = box.globalToLocal(global);
+    if (page.images.any((image) => image.dstRect.contains(point))) return null;
+    return box.getTransformTo(null).approxScale;
+  }
+
   Widget _withShapeEditing(Widget canvas) {
     final selected = _shape;
     final page = selected == null
@@ -713,7 +724,13 @@ class EditorState extends State<Editor> {
           onPointerMove: _selectionMotion,
           onPointerCancel: _selectionMotion,
           onPointerUp: _selectionMotion,
-          child: canvas,
+          child: PenCursorRegion(
+            pen: !coreInfo.readOnly && selected == null && currentTool is Pen
+                ? currentTool as Pen
+                : null,
+            scaleAt: _cursorScale,
+            child: canvas,
+          ),
         ),
         if (!coreInfo.readOnly &&
             selected != null &&
@@ -807,6 +824,8 @@ class EditorState extends State<Editor> {
         page,
         dragPageIndex!,
         currentPressure,
+        time: details.sourceTimeStamp,
+        scale: page.renderBox!.getTransformTo(null).approxScale,
       );
       if (HoldLine.appliesTo(
         currentTool.toolId,
@@ -865,9 +884,18 @@ class EditorState extends State<Editor> {
     if (currentTool is Pen) {
       final hold = _holdLine;
       if (hold != null && hold.stroke == Pen.currentStroke) {
-        hold.update(details.focalPoint, position, currentPressure);
+        hold.update(
+          details.focalPoint,
+          position,
+          currentPressure,
+          details.sourceTimeStamp,
+        );
       } else {
-        (currentTool as Pen).onDragUpdate(position, currentPressure);
+        (currentTool as Pen).onDragUpdate(
+          position,
+          currentPressure,
+          details.sourceTimeStamp,
+        );
       }
       page.redrawStrokes();
     } else if (currentTool is Eraser) {
@@ -1027,15 +1055,19 @@ class EditorState extends State<Editor> {
     bool shouldSave = true;
     setState(() {
       if (currentTool is Pen) {
-        final newStroke = (currentTool as Pen).onDragEnd();
-        if (newStroke == null) return;
-        if (newStroke.isEmpty) return;
-
-        if (newStroke.geometry == null &&
+        // onDragEnd releases the raw input used by the legacy recognizer.
+        final live = Pen.currentStroke;
+        final straighten =
+            live != null &&
+            live.geometry == null &&
             hold?.lines != true &&
             stows.autoStraightenLines.value &&
             currentTool is! ShapePen &&
-            newStroke.isStraightLine()) {
+            live.isStraightLine();
+        final newStroke = (currentTool as Pen).onDragEnd();
+        if (newStroke == null || newStroke.isEmpty) return;
+
+        if (straighten) {
           newStroke.convertToLine();
         }
 
