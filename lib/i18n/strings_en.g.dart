@@ -728,6 +728,9 @@ class Translations$settings$prefLabels$en {
 	/// en: 'Hold to draw shapes'
 	String get holdShapes => 'Hold to draw shapes';
 
+	/// en: 'Hold to edit shapes'
+	String get editShapes => 'Hold to edit shapes';
+
 	/// en: 'Auto straighten lines'
 	String get autoStraightenLines => 'Auto straighten lines';
 
@@ -786,6 +789,9 @@ class Translations$settings$prefDescriptions$en {
 
 	/// en: 'Hold the pen still to straighten edges or draw an ellipse or parabola.'
 	String get holdShapes => 'Hold the pen still to straighten edges or draw an ellipse or parabola.';
+
+	/// en: 'Hold on a shape or line to edit its points.'
+	String get editShapes => 'Hold on a shape or line to edit its points.';
 
 	/// en: 'Straightens long lines without having to use the shape pen'
 	String get autoStraightenLines => 'Straightens long lines without having to use the shape pen';

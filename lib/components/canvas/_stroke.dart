@@ -26,6 +26,55 @@ class Stroke {
   HoldGeometry? _geometry;
   HoldGeometry? get geometry => _geometry?.shift(firstPosition);
 
+  var _invalidGeometry = false;
+
+  // PR #2 saved a three-sample line with a repeated end, uniform pressure
+  // and disabled width dynamics. Never infer a shape from a damaged record.
+  HoldGeometry? get editableGeometry {
+    if (_geometry != null) return geometry;
+    if (_invalidGeometry ||
+        points.length != 3 ||
+        (toolId != .fountainPen && toolId != .ballpointPen) ||
+        !options.isComplete ||
+        options.simulatePressure ||
+        options.thinning != 0 ||
+        options.start.taperEnabled ||
+        options.end.taperEnabled ||
+        points.first.pressure == null ||
+        points.any((p) => !p.isFinite || p.pressure != points.first.pressure) ||
+        (points[1] - points[2]).distanceSquared != 0 ||
+        (points.first - points.last).distanceSquared == 0)
+      return null;
+    return HoldGeometry(.line, [points.first, points.last]);
+  }
+
+  bool hitsGeometry(Offset position, double tolerance) {
+    if (_geometry == null && editableGeometry == null) return false;
+    final radius = tolerance + options.size / 2;
+    for (var i = 1; i < points.length; i++) {
+      final v = position - points[i - 1], d = points[i] - points[i - 1];
+      final t = d.distanceSquared == 0
+          ? 0.0
+          : ((v.dx * d.dx + v.dy * d.dy) / d.distanceSquared).clamp(0.0, 1.0);
+      if ((v - d * t).distanceSquared <= radius * radius) return true;
+    }
+    return false;
+  }
+
+  // Preserve object identity for earlier add, move and colour history entries.
+  void restoreShape(Stroke snapshot) {
+    points
+      ..clear()
+      ..addAll(snapshot.points);
+    _geometry = snapshot._geometry;
+    options
+      ..smoothing = snapshot.options.smoothing
+      ..streamline = snapshot.options.streamline
+      ..start = snapshot.options.start
+      ..end = snapshot.options.end;
+    markPolygonNeedsUpdating();
+  }
+
   void setGeometry(HoldGeometry value) {
     if (_geometry == null) {
       // copyWith on StrokeOptions shares the original pen's taper settings.
@@ -177,6 +226,8 @@ class Stroke {
       toolId: toolId,
     )..points.addAll(points);
     stroke._geometry = HoldGeometry.read(json['fwGeom'], stroke.points);
+    stroke._invalidGeometry =
+        json.containsKey('fwGeom') && stroke._geometry == null;
     return stroke;
   }
   Map<String, dynamic> toJson() {
@@ -485,6 +536,7 @@ class Stroke {
           toolId: toolId,
         )
         ..points.addAll(points)
+        .._invalidGeometry = _invalidGeometry
         .._geometry = _geometry;
 }
 

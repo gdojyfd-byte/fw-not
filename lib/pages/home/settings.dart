@@ -553,6 +553,12 @@ class _SettingsPageState extends State<SettingsPage> {
                   pref: stows.holdShapes,
                 ),
                 SettingsSwitch(
+                  title: t.settings.prefLabels.editShapes,
+                  subtitle: t.settings.prefDescriptions.editShapes,
+                  icon: Icons.edit_outlined,
+                  pref: stows.editShapes,
+                ),
+                SettingsSwitch(
                   title: t.settings.prefLabels.autoStraightenLines,
                   subtitle: t.settings.prefDescriptions.autoStraightenLines,
                   icon: Icons.straighten,

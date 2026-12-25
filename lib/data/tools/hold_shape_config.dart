@@ -2,6 +2,9 @@ import 'dart:math';
 
 /// Distances in logical screen pixels, angles in radians.
 abstract final class HoldConfig {
+  static const selectionDelay = Duration(milliseconds: 500);
+  static const hitRadius = 10.0;
+  static const handleRadius = 22.0;
   static const delay = Duration(milliseconds: 700);
   static const jitter = 4.0;
   static const minLength = 40.0;
