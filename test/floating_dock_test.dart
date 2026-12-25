@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/canvas/hud/canvas_gesture_lock_btn.dart';
 import 'package:saber/components/canvas/hud/canvas_zoom_indicator.dart';
+import 'package:saber/components/theming/saber_theme.dart';
 import 'package:saber/components/toolbar/color_bar.dart';
 import 'package:saber/components/toolbar/dock_effects.dart';
 import 'package:saber/components/toolbar/dock_layout.dart';
@@ -39,10 +40,10 @@ void main() {
     await tester.pumpWidget(
       TranslationProvider(
         child: MaterialApp(
-          theme: ThemeData(
-            iconButtonTheme: IconButtonThemeData(
-              style: IconButton.styleFrom(maximumSize: const Size.square(34)),
-            ),
+          theme: SaberTheme.createThemeFromSeed(
+            FloatingDock.purple,
+            .light,
+            .linux,
           ),
           home: Builder(
             builder: (context) => MediaQuery(
