@@ -24,6 +24,7 @@ import 'package:saber/components/canvas/save_indicator.dart';
 import 'package:saber/components/editor/pen_cursor_region.dart';
 import 'package:saber/components/editor/planet_layer.dart';
 import 'package:saber/components/editor/read_only_banner.dart';
+import 'package:saber/components/editor/selection_frame.dart';
 import 'package:saber/components/editor/shape_handles.dart';
 import 'package:saber/components/theming/adaptive_alert_dialog.dart';
 import 'package:saber/components/theming/adaptive_icon.dart';
@@ -54,6 +55,7 @@ import 'package:saber/data/tools/pen.dart';
 import 'package:saber/data/tools/pencil.dart';
 import 'package:saber/data/tools/planet_lasso.dart';
 import 'package:saber/data/tools/select.dart';
+import 'package:saber/data/tools/selection_transform.dart';
 import 'package:saber/data/tools/shape_pen.dart';
 import 'package:saber/i18n/strings.g.dart';
 import 'package:saber/pages/home/whiteboard.dart';
@@ -380,6 +382,9 @@ class EditorState extends State<Editor> {
     _effect?.clear();
     if (historic is! HistoricMove) _leaveOrbit();
     switch (historic) {
+      case (final HistoricSelection historic):
+        historic.restore();
+
       case (final HistoricReshape historic):
         historic.stroke.restoreShape(historic.before);
         coreInfo.pages[historic.stroke.pageIndex].redrawStrokes();
@@ -1110,7 +1115,30 @@ class EditorState extends State<Editor> {
     return box.getTransformTo(null).approxScale;
   }
 
+  final _keepRatio = false;
+  void _commitSelection(SelectionSnapshot before) {
+    final result = Select.currentSelect.selectResult;
+    final after = SelectionSnapshot(result);
+    final page = coreInfo.pages[result.pageIndex];
+    void apply(SelectionSnapshot snapshot) {
+      snapshot.restore();
+      page.redrawStrokes();
+    }
+
+    history.recordChange(
+      HistoricSelection(
+        restore: () => apply(before),
+        replay: () => apply(after),
+      ),
+    );
+    page.redrawStrokes();
+    setState(() {});
+    autosaveAfterDelay();
+  }
+
   Widget _withShapeEditing(Widget canvas) {
+    final select = Select.currentSelect;
+    final result = select.selectResult;
     final selected = _shape;
     final page = selected == null
         ? null
@@ -1131,6 +1159,27 @@ class EditorState extends State<Editor> {
             child: canvas,
           ),
         ),
+        if (!coreInfo.readOnly &&
+            currentTool == select &&
+            select.doneSelecting &&
+            !result.isEmpty &&
+            result.pageIndex >= 0 &&
+            result.pageIndex < coreInfo.pages.length)
+          Positioned.fill(
+            child: ListenableBuilder(
+              listenable: _transformationController,
+              builder: (context, _) => SelectionFrame(
+                key: ObjectKey(result),
+                page: coreInfo.pages[result.pageIndex],
+                result: result,
+                ratio: _keepRatio,
+                commit: _commitSelection,
+                press: _adjustInk,
+                release: _selectionMotion,
+                cancel: _finishAdjustment,
+              ),
+            ),
+          ),
         if (_hint != null && _erased == null)
           DockAvoider(
             child: IgnorePointer(
@@ -2628,7 +2677,8 @@ class EditorState extends State<Editor> {
           ? ShapePen.detectedShape
           : null,
       currentSelection: () {
-        if (currentTool is! Select) return null;
+        if (currentTool is! Select || Select.currentSelect.doneSelecting)
+          return null;
         final selectResult = (currentTool as Select).selectResult;
         if (selectResult.pageIndex != pageIndex) return null;
         return selectResult;

@@ -87,6 +87,15 @@ class Stroke {
   }
 
   // Preserve object identity for earlier add, move and colour history entries.
+  void mapSamples(Stroke source, Offset Function(Offset) transform) {
+    points.clear();
+    for (final sample in source.points) {
+      final p = transform(sample);
+      points.add(PointVector(p.dx, p.dy, sample.pressure));
+    }
+    markPolygonNeedsUpdating();
+  }
+
   void restoreShape(Stroke snapshot) {
     points
       ..clear()
