@@ -65,7 +65,7 @@ void main() {
   });
   for (final stylus in [true, false]) {
     test(
-      'speed tapers, short strokes and lift stability, pressure $stylus',
+      'natural round tips, short strokes and lift stability, pressure $stylus',
       () {
         final pen = Pen.fountainPen();
         Stroke draw(int n, int ms) {

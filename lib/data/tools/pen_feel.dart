@@ -52,7 +52,7 @@ class PenFeel {
 
   // Only the exact v1 default changes. A deliberately selected Fountain
   // preset saved by newer builds must survive subsequent launches.
-  static PenFeel readFountain(Object json) {
+  factory readFountain(Object json) {
     final saved = PenFeel.fromJson(json);
     return !(json as Map).containsKey('version') && saved.matches(fountain)
         ? natural

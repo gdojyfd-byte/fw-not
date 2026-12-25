@@ -834,7 +834,7 @@ class EditorState extends State<Editor> {
         _holdLine = HoldLine(
           Pen.currentStroke!,
           details.focalPoint,
-          page.redrawStrokes,
+          page.redrawLiveInk,
           lines: stows.holdToStraighten.value,
           shapes: stows.holdShapes.value,
         );
@@ -897,7 +897,7 @@ class EditorState extends State<Editor> {
           details.sourceTimeStamp,
         );
       }
-      page.redrawStrokes();
+      page.redrawLiveInk();
     } else if (currentTool is Eraser) {
       for (final stroke in (currentTool as Eraser).checkForOverlappingStrokes(
         position,

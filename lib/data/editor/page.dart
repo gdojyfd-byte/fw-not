@@ -54,6 +54,10 @@ class EditorPage extends ChangeNotifier implements HasSize {
   FragmentShader get pencilShader => _pencilShader ??= PencilShader.create();
   FragmentShader? _pencilShader;
 
+  // Live samples do not invalidate the page's retained display list.
+  final liveInk = ValueNotifier<int>(0);
+  void redrawLiveInk() => liveInk.value++;
+
   final List<Stroke> strokes;
   final List<LaserStroke> laserStrokes;
   final List<EditorImage> images;
@@ -292,6 +296,7 @@ class EditorPage extends ChangeNotifier implements HasSize {
   @override
   void dispose() {
     quill.dispose();
+    liveInk.dispose();
     _pencilShader?.dispose();
     isRendered = false;
     for (final image in images) {
@@ -309,6 +314,7 @@ class EditorPage extends ChangeNotifier implements HasSize {
   /// exclusive to the cloned page.
   void disposeClonedData() {
     quill.dispose();
+    liveInk.dispose();
     _pencilShader?.dispose();
     isRendered = false;
     super.dispose();

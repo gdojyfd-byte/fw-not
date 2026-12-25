@@ -8,6 +8,7 @@ import 'package:one_dollar_unistroke_recognizer/one_dollar_unistroke_recognizer.
 import 'package:perfect_freehand/perfect_freehand.dart';
 import 'package:saber/components/canvas/_circle_stroke.dart';
 import 'package:saber/components/canvas/_rectangle_stroke.dart';
+import 'package:saber/components/canvas/live_ink_chunks.dart';
 import 'package:saber/data/extensions/list_extensions.dart';
 import 'package:saber/data/extensions/point_extensions.dart';
 import 'package:saber/data/tools/hold_geometry.dart';
@@ -247,7 +248,33 @@ class Stroke {
     }..addAll(options.toJson());
   }
 
-  InkDynamics? dynamics;
+  InkDynamics? _dynamics;
+  LiveInkChunks? _chunks;
+  InkDynamics? get dynamics => _dynamics;
+  set dynamics(InkDynamics? value) {
+    _dynamics = value;
+    _chunks = null;
+  }
+
+  void paintLive(Canvas canvas, Paint paint) {
+    if (_dynamics?.fountain == true &&
+        _geometry == null &&
+        paint.color.a == 1 &&
+        points.length > 128 &&
+        options.streamline == 0 &&
+        !options.simulatePressure &&
+        !options.end.taperEnabled) {
+      (_chunks ??= LiveInkChunks()).draw(
+        canvas,
+        paint,
+        points,
+        options,
+        smoothPathFromPolygon,
+      );
+    } else {
+      canvas.drawPath(highQualityPath, paint);
+    }
+  }
 
   void addSample(Offset point, double? pressure, Duration? time) {
     final filter = dynamics;
