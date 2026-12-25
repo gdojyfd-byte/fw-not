@@ -61,6 +61,7 @@ class Pen extends Tool {
   static const ballpointPenIcon = FontAwesomeIcons.pen;
 
   static Stroke? currentStroke;
+  final _stylusPace = WritingPace(), _pointerPace = WritingPace();
   Color color;
   bool pressureEnabled;
   StrokeOptions options;
@@ -95,7 +96,12 @@ class Pen extends Tool {
     final feel = stows.penFeels[toolId]?.value;
     if (feel != null && feel.active) {
       currentStroke!
-        ..dynamics = InkDynamics(feel, toolId == .fountainPen, scale)
+        ..dynamics = InkDynamics(
+          feel,
+          toolId == .fountainPen,
+          scale,
+          pace: pressure == null ? _pointerPace : _stylusPace,
+        )
         ..addSample(position, pressure, time);
     } else {
       onDragUpdate(position, pressure);

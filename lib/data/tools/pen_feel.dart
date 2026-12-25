@@ -19,20 +19,31 @@ class PenFeel {
     this.pressure = .5,
     this.stability = 0,
     this.active = false,
+    this.liveliness,
   });
-  static const natural = PenFeel(stability: .6, active: true);
+  static const natural = PenFeel(stability: .35, liveliness: .6, active: true);
+  static const _oldNatural = PenFeel(stability: .6, active: true);
   static const fountain = PenFeel(sharpness: 1, stability: .6, active: true);
   static const original = PenFeel();
   final double sharpness, pressure, stability;
   final bool active;
 
-  PenFeel adjust({double? sharpness, double? pressure, double? stability}) =>
-      PenFeel(
-        active: true,
-        sharpness: sharpness ?? this.sharpness,
-        pressure: pressure ?? this.pressure,
-        stability: stability ?? this.stability,
-      );
+  // Null preserves the acquisition algorithm for Fountain and pre-existing
+  // custom pens. Zero is a deliberate constant-width Natural setting.
+  final double? liveliness;
+
+  PenFeel adjust({
+    double? sharpness,
+    double? pressure,
+    double? stability,
+    double? liveliness,
+  }) => PenFeel(
+    active: true,
+    liveliness: liveliness ?? this.liveliness,
+    sharpness: sharpness ?? this.sharpness,
+    pressure: pressure ?? this.pressure,
+    stability: stability ?? this.stability,
+  );
 
   static PenFeel migrate(StrokeOptions saved, StrokeOptions previousDefault) {
     final same =
@@ -48,19 +59,25 @@ class PenFeel {
       active == other.active &&
       sharpness == other.sharpness &&
       stability == other.stability &&
+      liveliness == other.liveliness &&
       pressure == other.pressure;
 
-  // Only the exact v1 default changes. A deliberately selected Fountain
-  // preset saved by newer builds must survive subsequent launches.
+  // Migrate only the defaults shipped in the corresponding versions.
   factory readFountain(Object json) {
     final saved = PenFeel.fromJson(json);
-    return !(json as Map).containsKey('version') && saved.matches(fountain)
-        ? natural
-        : saved;
+    final version = (json as Map)['version'];
+    if (version == null && saved.matches(fountain)) return natural;
+    if (version == 2 && saved.matches(_oldNatural)) {
+      // A fresh instance lets Stow replace the old stored value even when
+      // the in-memory default is already the new Natural preset.
+      return natural.adjust();
+    }
+    return saved;
   }
 
   Map<String, dynamic> toJson() => {
-    'version': 2,
+    'version': liveliness == null ? 2 : 3,
+    if (liveliness != null) 'liveliness': liveliness,
     'sharpness': sharpness,
     'pressure': pressure,
     'stability': stability,
@@ -74,18 +91,41 @@ class PenFeel {
       pressure: slider('pressure'),
       stability: slider('stability'),
       active: map['active'] == true,
+      liveliness: map['liveliness'] is num ? slider('liveliness') : null,
     );
+  }
+}
+
+/// A per-input, in-memory geometric moving average. Preview strokes and
+/// cancelled or recognized shapes never train the next freehand stroke.
+class WritingPace {
+  static const initial = 1300.0;
+  double _average = initial;
+  double get factor => _average / initial;
+
+  void observe(double pixels, double seconds) {
+    if (pixels < 16 || seconds < .04) return;
+    final mean = (pixels / seconds).clamp(65.0, 1900.0);
+    _average *= pow(mean / _average, .18).toDouble();
   }
 }
 
 /// Refit only the trailing window as samples arrive. The first and last
 /// positions are always raw, so lifting the pen never requires a final pass.
 class InkDynamics {
-  new(this.feel, this.fountain, this.scale);
+  new(this.feel, this.fountain, this.scale, {WritingPace? pace})
+    : _pace = pace,
+      _speedScale = pace?.factor ?? 1;
+  final WritingPace? _pace;
+  final double _speedScale;
+  bool get _natural => fountain && feel.liveliness != null;
+  var _width = 1.0;
+  final _entry = <double>[];
+  var _starting = true;
   final PenFeel feel;
   final bool fountain;
   final double scale;
-  // Used by the legacy recognizer only while the stroke is live.
+  // Recognition and lasso gestures use input coordinates before smoothing.
   final raw = <Offset>[];
   final _tail = <({Offset point, double radius})>[];
   Duration? _time;
@@ -113,8 +153,13 @@ class InkDynamics {
       if (fountain) {
         options
           ..simulatePressure = false
-          ..thinning = .8 * feel.pressure
+          ..thinning = _natural ? .5 : .8 * feel.pressure
           ..smoothing = .32 * feel.stability;
+        if (_natural) {
+          options.start
+            ..taperEnabled = false
+            ..customTaper = null;
+        }
         options.end
           ..taperEnabled = false
           ..customTaper = null;
@@ -135,7 +180,8 @@ class InkDynamics {
       }
       _elapsed += dt;
       _length += delta.distance;
-      _taper(options.start, options.size, _startSpeed, 6);
+      if (!_natural || feel.liveliness != 0)
+        _taper(options.start, options.size, _startSpeed, 6);
       if (!fountain) _taper(options.end, options.size, _speed, 10);
     }
     if (fountain) {
@@ -145,7 +191,7 @@ class InkDynamics {
       final tau = (target - _pressure).abs() > .08 ? .004 : .012;
       _pressure +=
           (target - _pressure) * (points.isEmpty ? 1 : 1 - exp(-dt / tau));
-      pressure = _pressure;
+      pressure = _natural ? _naturalPressure(options.size, dt) : _pressure;
     }
 
     if (feel.stability > 0) {
@@ -154,6 +200,7 @@ class InkDynamics {
           (_tail.last.point - _tail[_tail.length - 2].point).distance * scale <
               1.5) {
         _tail.removeLast();
+        if (_entry.isNotEmpty) _entry.removeLast();
         points.removeLast();
       }
       // A short time window with screen-space bounds for slow and fast strokes.
@@ -162,7 +209,47 @@ class InkDynamics {
       if (_tail.length > 40) _tail.removeAt(0);
     }
     points.add(PointVector.fromOffset(offset: point, pressure: pressure));
+    if (_natural && _starting) {
+      _entry.add(pressure!);
+      // Dots and tiny dashes need a full cap. Reveal the start ramp while
+      // drawing the first two widths, never by revisiting ink on lift.
+      final reveal = (_length / options.size - 1).clamp(0.0, 1.0);
+      for (
+        var i = reveal == 0 ? _entry.length - 1 : 0;
+        i < _entry.length;
+        i++
+      ) {
+        points[i] = points[i].copyWith(
+          pressure: .5 + (_entry[i] - .5) * reveal,
+        );
+      }
+      if (reveal == 1) {
+        _starting = false;
+        _entry.clear();
+      }
+    }
     if (feel.stability > 0) _smooth(points);
+  }
+
+  double _naturalPressure(double size, double dt) {
+    final amount = feel.liveliness! / .6;
+    if (amount == 0) return .5;
+    // The filtered velocity is in logical screen pixels/s. Averaging
+    // vectors rather than magnitudes also lowers speed at sharp turns.
+    final speed = max(1.0, _speed / _speedScale);
+    final fraction = (log(speed / 700) / log(1850 / 700)).clamp(0.0, 1.0);
+    final velocityWidth = 1.5 - .9 * pow(fraction, 1.65);
+    final pressureWidth = 1 + 1.6 * feel.pressure * (_pressure - .5);
+    final target = (1 + amount * (velocityWidth * pressureWidth - 1)).clamp(
+      .5,
+      1.5,
+    );
+    if (_elapsed > 0) _width += (target - _width) * (1 - exp(-dt / .030));
+    final t = (_length / (7 * size)).clamp(0.0, 1.0);
+    final ramp = t * t * (3 - 2 * t);
+    final start = 1 - .5 * min(1.0, amount);
+    // Perfect Freehand with thinning .5 gives width / size = .5 + pressure.
+    return (start + (_width - start) * ramp - .5).clamp(0.0, 1.0);
   }
 
   void _taper(
@@ -182,7 +269,9 @@ class InkDynamics {
   }
 
   void finish(StrokeOptions options) {
-    if (fountain)
+    // Natural has no final taper pass, even with a sharper entry.
+    if (_natural) _pace?.observe(_length * scale, _elapsed);
+    if (fountain && !_natural)
       _taper(
         options.end,
         options.size,

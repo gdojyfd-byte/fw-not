@@ -29,6 +29,7 @@ import 'package:saber/data/locales.dart';
 import 'package:saber/data/prefs.dart';
 import 'package:saber/data/routes.dart';
 import 'package:saber/data/sentry/sentry_init.dart';
+import 'package:saber/data/tools/drawing_recorder.dart';
 import 'package:saber/data/tools/shape_pen.dart';
 import 'package:saber/i18n/strings.g.dart';
 import 'package:stow/stow.dart';
@@ -578,6 +579,40 @@ class _SettingsPageState extends State<SettingsPage> {
                   subtitle: t.settings.prefDescriptions.autoStraightenLines,
                   icon: Icons.straighten,
                   pref: stows.autoStraightenLines,
+                ),
+                SettingsSwitch(
+                  title: t.settings.prefLabels.drawingRecorder,
+                  subtitle: t.settings.prefDescriptions.drawingRecorder,
+                  icon: Icons.gesture,
+                  pref: DrawingRecorder.instance.enabled,
+                ),
+                ValueListenableBuilder(
+                  valueListenable: DrawingRecorder.instance.enabled,
+                  builder: (context, enabled, _) {
+                    if (!enabled) return const SizedBox.shrink();
+                    return SettingsButton(
+                      title: t.settings.prefLabels.shareRecording,
+                      icon: Icons.share_outlined,
+                      onPressed: () async {
+                        final recorder = DrawingRecorder.instance;
+                        if (recorder.isEmpty) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                t.settings.prefDescriptions.emptyRecording,
+                              ),
+                            ),
+                          );
+                          return;
+                        }
+                        await FileManager.exportFile(
+                          'saber-ink.json',
+                          recorder.exportJson(),
+                          context: context,
+                        );
+                      },
+                    );
+                  },
                 ),
                 SettingsSubtitle(subtitle: t.settings.prefCategories.advanced),
                 if (isSentryAvailable) const SettingsSentryConsent(),

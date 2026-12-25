@@ -52,11 +52,25 @@ class PlanetLoop {
 
   static bool pen(ToolId id) => id == .fountainPen || id == .ballpointPen;
 
-  static PlanetLoop? detect(Stroke stroke, double scale) {
-    if (!pen(stroke.toolId) || stroke.length < 4 || scale <= 0) return null;
-    final bounds = stroke.sampleBounds;
+  // Retain only recognized raw boundaries, for the lifetime of the stroke.
+  // A translation never changes the original input or the note format.
+  static final _boundaries = Expando<List<Offset>>();
+
+  static PlanetLoop? detect(Stroke stroke, double scale, {List<Offset>? raw}) {
+    if (!pen(stroke.toolId) || scale <= 0 || stroke.isEmpty) return null;
+    final source = raw ?? _boundaries[stroke];
+    if (source == null && stroke.sampleBounds.shortestSide * scale < minimum)
+      return null;
+    final input = source ?? stroke.positions;
+    if (input.length < 4) return null;
+    final shift = stroke.firstPosition - input.first;
+    final points = shift == Offset.zero
+        ? input
+        : [for (final point in input) point + shift];
+    final bounds = source == null
+        ? stroke.sampleBounds
+        : (Path()..addPolygon(points, false)).getBounds();
     if (bounds.shortestSide * scale < minimum) return null;
-    final points = stroke.positions;
     final gap = (points.last - points.first).distance;
     final near = gap <= min(HoldConfig.close / scale, bounds.shortestSide * .3);
     // Signed winding cancels backtracking. In particular, a slow, noisy C
@@ -81,6 +95,7 @@ class PlanetLoop {
       twiceArea += _cross(loop[i], loop[(i + 1) % loop.length]);
     }
     if (twiceArea.abs() < box.width * box.height * .35) return null;
+    if (raw != null) _boundaries[stroke] = raw;
     return PlanetLoop._(stroke, loop, path);
   }
 

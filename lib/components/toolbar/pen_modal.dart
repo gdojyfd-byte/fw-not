@@ -166,6 +166,12 @@ class _PenModalState<T extends Pen> extends State<PenModal<T>> {
                             feel.pressure,
                             (v) => update(feel.adjust(pressure: v)),
                           ),
+                        if (fountain && feel.liveliness != null)
+                          _slider(
+                            labels.liveliness,
+                            feel.liveliness!,
+                            (v) => update(feel.adjust(liveliness: v)),
+                          ),
                         _slider(
                           labels.stability,
                           feel.stability,

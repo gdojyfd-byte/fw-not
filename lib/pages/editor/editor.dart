@@ -43,6 +43,7 @@ import 'package:saber/data/file_manager/file_manager.dart';
 import 'package:saber/data/nextcloud/saber_syncer.dart';
 import 'package:saber/data/prefs.dart';
 import 'package:saber/data/tools/_tool.dart';
+import 'package:saber/data/tools/drawing_recorder.dart';
 import 'package:saber/data/tools/eraser.dart';
 import 'package:saber/data/tools/highlighter.dart';
 import 'package:saber/data/tools/hold_line.dart';
@@ -730,10 +731,12 @@ class EditorState extends State<Editor> {
     _disarm();
     if (inside == null) {
       page.insertStroke(stroke);
-      if (!enabled &&
-          !(pen && stows.circleSelect.value && stows.lassoHints.value))
-        return;
-      final next = PlanetLoop.detect(stroke, scale);
+      if (!enabled && !(pen && stows.circleSelect.value)) return;
+      final next = PlanetLoop.detect(
+        stroke,
+        scale,
+        raw: stroke.geometry == null ? raw : null,
+      );
       if (next != null) {
         _hint = null;
         if (enabled) {
@@ -898,6 +901,7 @@ class EditorState extends State<Editor> {
         return;
       }
       _holdLine?.cancel();
+      DrawingRecorder.instance.cancel();
       _consumedHold = Pen.currentStroke != null;
       Pen.currentStroke = null;
       setState(() {
@@ -1203,6 +1207,11 @@ class EditorState extends State<Editor> {
     _holdLine = null;
 
     if (currentTool is Pen) {
+      DrawingRecorder.instance.start(
+        details.focalPoint,
+        details.sourceTimeStamp,
+        currentPressure,
+      );
       (currentTool as Pen).onDragStart(
         position,
         page,
@@ -1266,6 +1275,11 @@ class EditorState extends State<Editor> {
     Offset offset = position - previousPosition;
 
     if (currentTool is Pen) {
+      DrawingRecorder.instance.add(
+        details.focalPoint,
+        details.sourceTimeStamp,
+        currentPressure,
+      );
       final hold = _holdLine;
       if (hold != null && hold.stroke == Pen.currentStroke) {
         hold.update(
@@ -1448,18 +1462,21 @@ class EditorState extends State<Editor> {
             stows.autoStraightenLines.value &&
             currentTool is! ShapePen &&
             live.isStraightLine();
-        final raw = _armed == null
-            ? null
-            : live?.dynamics?.raw ?? live?.positions;
+        final raw =
+            live?.dynamics?.raw ?? (_armed == null ? null : live?.positions);
         final newStroke = (currentTool as Pen).onDragEnd();
-        if (newStroke == null || newStroke.isEmpty) return;
+        if (newStroke == null || newStroke.isEmpty) {
+          DrawingRecorder.instance.cancel();
+          return;
+        }
+        DrawingRecorder.instance.complete();
 
         if (straighten) {
           newStroke.convertToLine();
         }
 
         createPage(newStroke.pageIndex);
-        _recordPenStroke(page, newStroke, raw);
+        _recordPenStroke(page, newStroke, straighten ? null : raw);
       } else if (currentTool is Eraser) {
         final erased = (currentTool as Eraser).onDragEnd();
         if (stylusButtonWasPressed || stows.disableEraserAfterUse.value) {
@@ -2125,6 +2142,7 @@ class EditorState extends State<Editor> {
         onDrawUpdate: onDrawUpdate,
         onDrawEnd: onDrawEnd,
         onDrawInterrupted: () {
+          DrawingRecorder.instance.cancel();
           // CanvasGestureDetector filters palms while a stylus is active.
           // An interrupted slash must never commit a partial deletion.
           if (Pen.currentStroke != null && currentPointerKind != .touch)
@@ -2767,6 +2785,7 @@ class EditorState extends State<Editor> {
     _stopSelectionTimer();
     _hideUndo();
     _hintTimer?.cancel();
+    DrawingRecorder.instance.cancel();
     _disarm();
     if (_returnPen != null) Select.currentSelect.unselect();
     unawaited(_cleanUpAsync());

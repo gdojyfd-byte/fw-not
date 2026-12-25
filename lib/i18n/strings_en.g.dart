@@ -731,6 +731,12 @@ class Translations$settings$prefLabels$en {
 	/// en: 'Circle to select'
 	String get circleSelect => 'Circle to select';
 
+	/// en: 'Drawing recorder (preview)'
+	String get drawingRecorder => 'Drawing recorder (preview)';
+
+	/// en: 'Share recording'
+	String get shareRecording => 'Share recording';
+
 	/// en: 'Recognition hints'
 	String get lassoHints => 'Recognition hints';
 
@@ -757,6 +763,12 @@ class Translations$settings$prefDescriptions$en {
 	final Translations _root; // ignore: unused_field
 
 	// Translations
+
+	/// en: 'Only the last 20 strokes are kept in memory, including position, time and pressure. Turning this off or closing the app clears the recording.'
+	String get drawingRecorder => 'Only the last 20 strokes are kept in memory, including position, time and pressure. Turning this off or closing the app clears the recording.';
+
+	/// en: 'Draw a stroke first.'
+	String get emptyRecording => 'Draw a stroke first.';
 
 	/// en: 'Increases legibility for users with low vision'
 	String get hyperlegibleFont => 'Increases legibility for users with low vision';
@@ -1163,6 +1175,9 @@ class Translations$editor$penOptions$en {
 
 	/// en: 'Tip sharpness'
 	String get sharpness => 'Tip sharpness';
+
+	/// en: 'Liveliness'
+	String get liveliness => 'Liveliness';
 
 	/// en: 'Pressure sensitivity'
 	String get sensitivity => 'Pressure sensitivity';

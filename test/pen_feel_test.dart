@@ -27,6 +27,25 @@ void main() {
       expect(PenFeel.migrate(custom, Pen.defaultOptions).active, isFalse);
     }
   });
+  test(
+    'only the exact previous Natural migrates and custom pens round trip',
+    () {
+      const old = PenFeel(stability: .6, active: true);
+      final upgraded = PenFeel.readFountain(old.toJson());
+      expect(upgraded.matches(PenFeel.natural), isTrue);
+      expect(upgraded.stability, .35);
+      expect(upgraded.liveliness, .6);
+      for (final custom in [
+        old.adjust(stability: .62),
+        old.adjust(sharpness: .2),
+        old.adjust(pressure: .49),
+        upgraded.adjust(liveliness: 0, stability: .6),
+        PenFeel.fountain,
+      ]) {
+        expect(PenFeel.readFountain(custom.toJson()).matches(custom), isTrue);
+      }
+    },
+  );
   test('untouched legacy feel only migrates once', () {
     final old = PenFeel.fountain.toJson()..remove('version');
     expect(PenFeel.readFountain(old), PenFeel.natural);
@@ -36,10 +55,13 @@ void main() {
       isTrue,
     );
   });
-  test('pressure range, fast response and fixed ink behind the tip', () {
+  test('legacy pressure range, fast response and fixed ink behind the tip', () {
     for (final sensitivity in [0.0, .25, .5, 1.0]) {
       final ink = InkDynamics(
-        PenFeel.natural.adjust(pressure: sensitivity),
+        const PenFeel(
+          active: true,
+          stability: .6,
+        ).adjust(pressure: sensitivity),
         true,
         1,
       );
@@ -108,8 +130,11 @@ void main() {
         final fast = draw(50, 4);
         expect(fast.options.start.taperEnabled, isFalse);
         expect(fast.options.end.taperEnabled, isFalse);
+        expect(fast.options.thinning, .5);
+        expect(fast.points.first.pressure, 0);
+        expect(fast.points.last.pressure, greaterThan(.5));
         expect(
-          fast.points.every((p) => (p.pressure! - .5).abs() < .012),
+          fast.points.every((p) => p.pressure! >= 0 && p.pressure! <= 1),
           isTrue,
         );
         expect(draw(50, 50).options.end.taperEnabled, isFalse);

@@ -461,6 +461,8 @@ class _Translations$settings$prefLabels$tr extends Translations$settings$prefLab
 	@override String get holdToStraighten => 'Basılı tutunca düzelt';
 	@override String get holdShapes => 'Basılı tutunca şekilleri düzelt';
 	@override String get circleSelect => 'Çemberle seç';
+	@override String get drawingRecorder => 'Çizim kaydı (deneme)';
+	@override String get shareRecording => 'Kaydı paylaş';
 	@override String get lassoHints => 'Algılama ipucu';
 	@override String get circleErase => 'Çemberi çizerek sil';
 	@override String get editShapes => 'Basılı tutunca şekilleri düzenle';
@@ -476,6 +478,8 @@ class _Translations$settings$prefDescriptions$tr extends Translations$settings$p
 	final TranslationsTr _root; // ignore: unused_field
 
 	// Translations
+	@override String get drawingRecorder => 'Son 20 çizginin konum, zaman ve basınç verileri yalnızca cihaz belleğinde tutulur. Kaydı kapatınca veya uygulamadan çıkınca silinir.';
+	@override String get emptyRecording => 'Önce bir çizgi çizin.';
 	@override String get hyperlegibleFont => 'Atkinson Hyperlegible, görme sorunu yaşayanların okumasını kolaylaştıran bir fonttur';
 	@override String get allowInsecureConnections => '(Önerilmez) Saber\'ın kendinden imzalı/güvensiz sertifika kullanan sunuculara bağlanmasına izin verir';
 	@override String get preferGreyscale => 'E-mürekkep ekranlar için';
@@ -720,6 +724,7 @@ class _Translations$editor$penOptions$tr extends Translations$editor$penOptions$
 	@override String get natural => 'Doğal';
 	@override String get fountain => 'Dolma';
 	@override String get sharpness => 'Uç keskinliği';
+	@override String get liveliness => 'Canlılık';
 	@override String get sensitivity => 'Basınç duyarlılığı';
 	@override String get stability => 'Çizgi sabitleme';
 	@override String get reset => 'Varsayılana dön';

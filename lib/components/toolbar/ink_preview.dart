@@ -20,14 +20,18 @@ class InkPreview extends CustomPainter {
     final samples = <PointVector>[];
     final scale = min(1.0, size.height / (options.size + 36));
     for (var i = 0; i <= 120; i++) {
-      final t = i / 120;
+      final u = i / 120;
+      final t = feel.liveliness == null ? u : u + .10 * sin(2 * pi * u);
       final point = Offset(
         10 + (size.width / scale - 20) * t,
         size.height / (2 * scale) + sin(t * 4 * pi) * 13 + .6 * sin(i * 1.6),
       );
       final p = pen.pressureEnabled ? .5 + sin(2 * pi * t) * .37 : null;
       if (feel.active) {
-        ink.add(samples, options, point, p, Duration(milliseconds: i * 5));
+        final us = feel.liveliness == null
+            ? i * 5000
+            : ((size.width / scale - 20) * 1e6 / (120 * 1300) * i).round();
+        ink.add(samples, options, point, p, Duration(microseconds: us));
       } else {
         if (p != null) options.simulatePressure = false;
         samples.add(PointVector.fromOffset(offset: point, pressure: p));

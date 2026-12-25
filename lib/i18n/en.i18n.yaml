@@ -127,6 +127,8 @@ settings:
     holdToStraighten: Hold to straighten
     holdShapes: Hold to draw shapes
     circleSelect: Circle to select
+    drawingRecorder: Drawing recorder (preview)
+    shareRecording: Share recording
     lassoHints: Recognition hints
     circleErase: Strike through a circle to erase
     editShapes: Hold to edit shapes
@@ -134,6 +136,8 @@ settings:
     customDataDir: Custom Saber folder
     sentry: Error reporting
   prefDescriptions:
+    drawingRecorder: Only the last 20 strokes are kept in memory, including position, time and pressure. Turning this off or closing the app clears the recording.
+    emptyRecording: Draw a stroke first.
     hyperlegibleFont: Increases legibility for users with low vision
     allowInsecureConnections: (Not recommended) Allow Saber to connect to servers with self-signed/untrusted certificates
     preferGreyscale: For e-ink displays
@@ -301,6 +305,7 @@ editor:
     natural: Natural
     fountain: Fountain
     sharpness: Tip sharpness
+    liveliness: Liveliness
     sensitivity: Pressure sensitivity
     stability: Stroke stabilization
     reset: Reset to defaults

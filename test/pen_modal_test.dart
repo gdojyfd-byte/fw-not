@@ -55,7 +55,15 @@ void main() {
             find.text(t.editor.penOptions.sensitivity),
             pen == fountain ? findsOneWidget : findsNothing,
           );
-          if (pen == fountain) expect(find.text('50%'), findsOneWidget);
+          expect(
+            find.text(t.editor.penOptions.liveliness),
+            pen == fountain ? findsOneWidget : findsNothing,
+          );
+          if (pen == fountain) {
+            expect(find.text('50%'), findsOneWidget);
+            expect(find.text('35%'), findsOneWidget);
+            expect(find.text('60%'), findsOneWidget);
+          }
           expect(find.text(t.editor.penOptions.sharpness), findsOneWidget);
         }
       }
@@ -71,6 +79,15 @@ void main() {
           name == t.editor.penOptions.fountain ? 1 : 0,
         );
       }
+      tester.widget<Slider>(find.byType(Slider).at(3)).onChanged!(0);
+      await tester.pump();
+      expect(stows.penFeels[fountain.toolId]!.value.liveliness, 0);
+      await tester.tap(find.text(t.editor.penOptions.natural));
+      await tester.pumpAndSettle();
+      expect(
+        stows.penFeels[fountain.toolId]!.value.matches(PenFeel.natural),
+        isTrue,
+      );
       tester.widget<Slider>(find.byType(Slider).at(2)).onChanged!(0);
       await tester.pump();
       expect(stows.penFeels[fountain.toolId]!.value.pressure, 0);
