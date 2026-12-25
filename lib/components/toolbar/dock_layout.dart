@@ -78,3 +78,45 @@ class DockLayout extends InheritedWidget {
     );
   }
 }
+
+/// A canvas Stack child that measures the real menu (including text scale)
+/// and moves only the menu, never the canvas or its pointer coordinates.
+class const DockAvoider({
+  super.key,
+  required final Widget child,
+  final bool trailing = false,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => CustomSingleChildLayout(
+    delegate: _AvoidDock(DockLayout.of(context), trailing),
+    child: child,
+  );
+}
+
+class _AvoidDock extends SingleChildLayoutDelegate {
+  const new(this.dock, this.trailing);
+  final Rect dock;
+  final bool trailing;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
+      constraints.loosen();
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) {
+    final dx = size.width - childSize.width;
+    return DockLayout.avoid(
+      dock,
+      size,
+      childSize,
+      Offset(
+        trailing ? dx - 12 : dx / 2,
+        size.height - childSize.height - (trailing ? 12 : 16),
+      ),
+    );
+  }
+
+  @override
+  bool shouldRelayout(_AvoidDock oldDelegate) =>
+      oldDelegate.dock != dock || oldDelegate.trailing != trailing;
+}

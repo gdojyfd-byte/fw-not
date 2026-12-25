@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:collapsible/collapsible.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
@@ -30,6 +29,7 @@ import 'package:saber/components/theming/adaptive_alert_dialog.dart';
 import 'package:saber/components/theming/adaptive_icon.dart';
 import 'package:saber/components/theming/dynamic_material_app.dart';
 import 'package:saber/components/theming/saber_theme.dart';
+import 'package:saber/components/toolbar/dock_layout.dart';
 import 'package:saber/components/toolbar/editor_bottom_sheet.dart';
 import 'package:saber/components/toolbar/editor_page_manager.dart';
 import 'package:saber/components/toolbar/toolbar.dart';
@@ -1063,12 +1063,11 @@ class EditorState extends State<Editor> {
           ),
         ),
         if (_hint != null && _erased == null)
-          Positioned(
-            bottom: 16,
-            left: 0,
-            right: 0,
+          DockAvoider(
             child: IgnorePointer(
               child: Center(
+                widthFactor: 1,
+                heightFactor: 1,
                 child: Material(
                   elevation: 4,
                   color: ColorScheme.of(context).surfaceContainerHigh,
@@ -1085,11 +1084,10 @@ class EditorState extends State<Editor> {
             ),
           ),
         if (_erased != null)
-          Positioned(
-            bottom: 16,
-            left: 0,
-            right: 0,
+          DockAvoider(
             child: Center(
+              widthFactor: 1,
+              heightFactor: 1,
               child: Material(
                 elevation: 4,
                 color: ColorScheme.of(context).surfaceContainerHigh,
@@ -1099,7 +1097,7 @@ class EditorState extends State<Editor> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(t.editor.selectionBar.erased),
+                      Flexible(child: Text(t.editor.selectionBar.erased)),
                       TextButton(
                         onPressed: _undoErase,
                         child: Text(t.editor.toolbar.undo),
@@ -1117,9 +1115,8 @@ class EditorState extends State<Editor> {
             page.strokes.contains(selected))
           _shapeOverlay(selected, page)
         else if (_copiedShape != null && !coreInfo.readOnly)
-          Positioned(
-            bottom: 12,
-            right: 12,
+          DockAvoider(
+            trailing: true,
             child: Material(
               elevation: 3,
               borderRadius: BorderRadius.circular(20),
@@ -2128,9 +2125,6 @@ class EditorState extends State<Editor> {
   Widget build(BuildContext context) {
     final colorScheme = ColorScheme.of(context);
     final platform = Theme.of(context).platform;
-    final isToolbarVertical =
-        stows.editorToolbarAlignment.value == .left ||
-        stows.editorToolbarAlignment.value == .right;
 
     final Widget canvas = _withShapeEditing(
       CanvasGestureDetector(
@@ -2186,15 +2180,13 @@ class EditorState extends State<Editor> {
           : null,
     );
 
-    final Widget toolbar = Collapsible(
-      axis: isToolbarVertical ? .horizontal : .vertical,
-      collapsed:
-          DynamicMaterialApp.isFullscreen &&
-          !stows.editorToolbarShowInFullscreen.value,
-      maintainState: true,
+    final editor = Expanded(
       child: SafeArea(
-        bottom: stows.editorToolbarAlignment.value != .up,
         child: Toolbar(
+          canvas: canvas,
+          hidden:
+              DynamicMaterialApp.isFullscreen &&
+              !stows.editorToolbarShowInFullscreen.value,
           readOnly: coreInfo.readOnly,
           setTool: (tool) {
             if (tool is Eraser && currentTool is Eraser) {
@@ -2323,46 +2315,7 @@ class EditorState extends State<Editor> {
       ),
     );
 
-    final Widget body;
-    if (isToolbarVertical) {
-      final editorToolbarAlignment = stows.editorToolbarAlignment.value;
-      body = Row(
-        textDirection: editorToolbarAlignment == .left ? .ltr : .rtl,
-        children: [
-          toolbar,
-          Expanded(
-            child: Column(
-              children: [
-                Expanded(
-                  child: SafeArea(
-                    left: editorToolbarAlignment != .left,
-                    right: editorToolbarAlignment != .right,
-                    child: canvas,
-                  ),
-                ),
-                readonlyBanner,
-              ],
-            ),
-          ),
-        ],
-      );
-    } else {
-      final editorToolbarAlignment = stows.editorToolbarAlignment.value;
-      body = Column(
-        verticalDirection: editorToolbarAlignment == .up ? .up : .down,
-        children: [
-          Expanded(
-            child: SafeArea(
-              top: editorToolbarAlignment != .up,
-              bottom: editorToolbarAlignment != .down,
-              child: canvas,
-            ),
-          ),
-          toolbar,
-          readonlyBanner,
-        ],
-      );
-    }
+    final body = Column(children: [editor, readonlyBanner]);
 
     return ValueListenableBuilder(
       valueListenable: savingState,

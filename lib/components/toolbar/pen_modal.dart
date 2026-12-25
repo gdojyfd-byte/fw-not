@@ -36,18 +36,18 @@ class _PenModalState<T extends Pen> extends State<PenModal<T>> {
     final feel = preference.value;
     final screen = MediaQuery.sizeOf(context);
 
-    final side =
-        stows.editorToolbarAlignment.value == .left ||
-        stows.editorToolbarAlignment.value == .right;
+    final side = stows.dockPosition.vertical;
     void update(PenFeel next) => setState(() => preference.value = next);
     return Center(
+      widthFactor: 1,
+      heightFactor: 1,
       child: SizedBox(
         width: side
             ? (screen.width * .47).clamp(210.0, 340.0)
             : screen.width.clamp(0.0, 460.0),
         child: ConstrainedBox(
           constraints: BoxConstraints(
-            maxHeight: screen.height * (side ? .82 : .42),
+            maxHeight: screen.height * (side ? .82 : .60),
           ),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
