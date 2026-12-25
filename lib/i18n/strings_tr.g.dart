@@ -714,6 +714,20 @@ class _Translations$editor$penOptions$tr extends Translations$editor$penOptions$
 
 	// Translations
 	@override String get size => 'Boyut';
+	@override String get natural => 'Doğal';
+	@override String get fountain => 'Dolma';
+	@override String get sharpness => 'Uç keskinliği';
+	@override String get sensitivity => 'Basınç duyarlılığı';
+	@override String get stability => 'Çizgi sabitleme';
+	@override String get reset => 'Varsayılana dön';
+	@override String get drawHold => 'Çiz ve tut';
+	@override String get cursor => 'İmleç';
+	@override String get matchPen => 'Kalemle aynı';
+	@override String get fixed => 'Sabit';
+	@override String get diameter => 'Çap';
+	@override String get cursorBlack => 'Siyah';
+	@override String get inkColor => 'Kalem rengi';
+	@override String get opacity => 'Opaklık';
 }
 
 // Path: editor.colors
