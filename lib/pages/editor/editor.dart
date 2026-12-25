@@ -807,6 +807,8 @@ class EditorState extends State<Editor> {
         page,
         dragPageIndex!,
         currentPressure,
+        time: details.sourceTimeStamp,
+        scale: page.renderBox!.getTransformTo(null).approxScale,
       );
       if (HoldLine.appliesTo(
         currentTool.toolId,
@@ -865,9 +867,18 @@ class EditorState extends State<Editor> {
     if (currentTool is Pen) {
       final hold = _holdLine;
       if (hold != null && hold.stroke == Pen.currentStroke) {
-        hold.update(details.focalPoint, position, currentPressure);
+        hold.update(
+          details.focalPoint,
+          position,
+          currentPressure,
+          details.sourceTimeStamp,
+        );
       } else {
-        (currentTool as Pen).onDragUpdate(position, currentPressure);
+        (currentTool as Pen).onDragUpdate(
+          position,
+          currentPressure,
+          details.sourceTimeStamp,
+        );
       }
       page.redrawStrokes();
     } else if (currentTool is Eraser) {

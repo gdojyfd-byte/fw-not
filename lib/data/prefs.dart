@@ -15,6 +15,7 @@ import 'package:saber/data/quota.dart';
 import 'package:saber/data/sentry/sentry_consent.dart';
 import 'package:saber/data/tools/highlighter.dart';
 import 'package:saber/data/tools/pen.dart';
+import 'package:saber/data/tools/pen_feel.dart';
 import 'package:sbn/canvas_background_pattern.dart';
 import 'package:sbn/tool_id.dart';
 import 'package:stow/stow.dart';
@@ -245,6 +246,43 @@ class Stows {
   );
   static StrokeOptions _strokeOptionsFromJson(Object json) =>
       StrokeOptions.fromJson(json as Map<String, dynamic>);
+  static const pens = [
+    ToolId.fountainPen,
+    ToolId.ballpointPen,
+    ToolId.pencil,
+    ToolId.highlighter,
+    ToolId.shapePen,
+  ];
+  final penFeels = {
+    for (final id in pens)
+      id: PlainStow.json(
+        'feel.${id.id}',
+        id == ToolId.fountainPen ? PenFeel.fountain : PenFeel.original,
+        fromJson: PenFeel.fromJson,
+        volatile: !_isOnMainIsolate,
+      ),
+  };
+  final _feelMigrated = PlainStow(
+    'fountainFeelV1',
+    false,
+    volatile: !_isOnMainIsolate,
+  );
+  Future<void> loadPenFeels() async {
+    await Future.wait([
+      _feelMigrated.waitUntilRead(),
+      lastFountainPenOptions.waitUntilRead(),
+      for (final pref in penFeels.values) pref.waitUntilRead(),
+    ]);
+    if (_feelMigrated.value) return;
+    // The original options (including the user's width) stay intact. Only
+    // the input filter is enabled for untouched fountain presets.
+    penFeels[ToolId.fountainPen]!.value = PenFeel.migrate(
+      lastFountainPenOptions.value,
+      Pen.defaultOptions,
+    );
+    _feelMigrated.value = true;
+  }
+
   final lastFountainPenOptions = PlainStow.json(
         'lastFountainPenProperties',
         Pen.fountainPenOptions,
