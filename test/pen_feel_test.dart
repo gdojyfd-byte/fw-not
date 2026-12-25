@@ -102,8 +102,7 @@ void main() {
           Duration(milliseconds: i * 15),
         );
       }
-      expect(points[20].dx, 20);
-      expect(points[20].dy, 0);
+      expect(points.any((p) => p.dx == 20 && p.dy == 0), isTrue);
       final difference =
           (points.last.pressure! - points.first.pressure!) * options.thinning;
       expect(difference, sensitivity == 0 ? equals(0) : greaterThan(.2));

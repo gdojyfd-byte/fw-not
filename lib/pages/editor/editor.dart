@@ -1055,15 +1055,19 @@ class EditorState extends State<Editor> {
     bool shouldSave = true;
     setState(() {
       if (currentTool is Pen) {
-        final newStroke = (currentTool as Pen).onDragEnd();
-        if (newStroke == null) return;
-        if (newStroke.isEmpty) return;
-
-        if (newStroke.geometry == null &&
+        // onDragEnd releases the raw input used by the legacy recognizer.
+        final live = Pen.currentStroke;
+        final straighten =
+            live != null &&
+            live.geometry == null &&
             hold?.lines != true &&
             stows.autoStraightenLines.value &&
             currentTool is! ShapePen &&
-            newStroke.isStraightLine()) {
+            live.isStraightLine();
+        final newStroke = (currentTool as Pen).onDragEnd();
+        if (newStroke == null || newStroke.isEmpty) return;
+
+        if (straighten) {
           newStroke.convertToLine();
         }
 

@@ -421,10 +421,11 @@ class Stroke {
   /// In addition, the line must be sufficiently long
   /// relative to [options.size].
   bool isStraightLine([int minLength = 5]) {
-    if (points.length < 3) return false;
+    final samples = dynamics?.raw ?? points;
+    if (samples.length < 3) return false;
 
     final recognized = recognizeUnistroke(
-      points,
+      samples,
       overrideReferenceUnistrokes: default$1Unistrokes
           .where((unistroke) => unistroke.name == DefaultUnistrokeNames.line)
           .toList(),
