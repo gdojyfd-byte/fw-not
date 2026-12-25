@@ -31,7 +31,19 @@ jobs:
           cp "$GITHUB_WORKSPACE/scripts/ink_probe/MainActivity.kt" android/app/src/main/kotlin/dev/fwnotes/inkprobe/
           echo 'dependencies { implementation("androidx.graphics:graphics-core:1.0.4"); implementation("androidx.input:input-motionprediction:1.0.1") }' >> android/app/build.gradle.kts
           flutter build apk --debug --target-platform android-x64
+      - name: Prepare Android emulator
+        run: |
+          df -h "$HOME"
+          python3 -m pip install --quiet Pillow imageio-ffmpeg
+          sudo chmod a+rw /dev/kvm
       - name: Check composed frames
-        env:
-          API: ${{ matrix.api }}
-        run: bash scripts/ink_probe/run.sh
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        timeout-minutes: 9
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disk-size: 1500M
+          emulator-options: -no-window -gpu swiftshader -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: bash scripts/ink_probe/run.sh

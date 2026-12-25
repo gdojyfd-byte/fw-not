@@ -32,7 +32,7 @@ void main() {
 }
 
 class Ink extends CustomPainter {
-  Ink(this.points, this.scale);
+  new(this.points, this.scale);
   final List<Offset> points;
   final double scale;
   @override
