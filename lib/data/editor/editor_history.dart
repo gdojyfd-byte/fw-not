@@ -282,5 +282,6 @@ class const HistoricReshape({
   required final Stroke after,
 }) extends Historic {
   @override
-  HistoricReshape reverse() => .new(stroke: stroke, before: after, after: before);
+  HistoricReshape reverse() =>
+      .new(stroke: stroke, before: after, after: before);
 }
