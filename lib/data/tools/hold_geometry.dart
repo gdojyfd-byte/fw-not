@@ -51,6 +51,39 @@ class HoldGeometry {
     return HoldGeometry(kind, next);
   }
 
+  /// Both incident edges share this one anchor. Resolve conflicts per axis
+  /// against the unsnapped target so traversal order cannot change the result.
+  HoldGeometry moveCorner(int index, Offset target, {bool align = false}) {
+    assert(!kind.oval && kind != .parabola);
+    var x = target.dx, y = target.dy;
+    if (align) {
+      var vertical = HoldConfig.cornerSnap, horizontal = HoldConfig.cornerSnap;
+      for (final adjacent in [
+        anchors[(index - 1) % anchors.length],
+        anchors[(index + 1) % anchors.length],
+      ]) {
+        final d = target - adjacent;
+        if (d.distanceSquared == 0) continue;
+        final angle = atan2(d.dy.abs(), d.dx.abs());
+        if (angle < horizontal) {
+          horizontal = angle;
+          y = adjacent.dy;
+        }
+        if (pi / 2 - angle < vertical) {
+          vertical = pi / 2 - angle;
+          x = adjacent.dx;
+        }
+      }
+    }
+    final position = Offset(x, y);
+    if ((anchors[index] - position).distanceSquared == 0) return this;
+    final free = kind == .rectangle || kind == .square;
+    return HoldGeometry(
+      free ? .quadrilateral : kind,
+      [...anchors]..[index] = position,
+    );
+  }
+
   Offset ovalPoint(double angle) {
     final x = radii.dx * cos(angle), y = radii.dy * sin(angle);
     return anchors.first +

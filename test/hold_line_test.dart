@@ -127,6 +127,25 @@ void main() {
     await tester.pump();
     expect(page.strokes, isEmpty);
 
+    final triangle = await draw();
+    await triangle.moveTo(start + const Offset(120, 80));
+    await triangle.moveTo(start + const Offset(25, 55));
+    await tester.pump(HoldLine.delay);
+    await triangle.moveTo(start);
+    await triangle.moveTo(start + const Offset(-16, 48));
+    await triangle.up();
+    await tester.pump();
+    final closed = page.strokes.single.geometry!;
+    expect(closed.kind, GeometryKind.triangle);
+    editor.undo();
+    await tester.pump();
+    expect(page.strokes, isEmpty);
+    editor.redo();
+    await tester.pump();
+    expect(page.strokes.single.geometry!.anchors, closed.anchors);
+    editor.undo();
+    await tester.pump();
+
     final cancelled = await draw();
     final interrupted = Pen.currentStroke!;
     await cancelled.cancel();

@@ -150,25 +150,73 @@ void main() {
   }
 
   testWidgets(
-    'three edges close and reopen without moving either previous side',
+    'three edges latch and drag a shared corner by 200 screen pixels',
     (tester) async {
       for (final zoom in [.5, 4.0]) {
         begin(edges([o, b, c, d]), zoom: zoom);
         await tester.pump(HoldLine.delay);
-        final fixed = stroke.geometry!.anchors.take(3).toList();
-        for (final x in [23.0, 29.0, 34.0]) {
-          final p = Offset(x, 0);
-          hold.update(p, p / zoom, null);
-          expect(stroke.geometry!.anchors.take(3), fixed);
-          expect(
-            stroke.geometry!.kind,
-            x < 32 ? GeometryKind.triangle : GeometryKind.polyline,
-          );
+        final fixed = stroke.geometry!.anchors.sublist(1, 3);
+        for (final tip in [const Offset(24, 0), const Offset(24, 200)]) {
+          hold.update(tip, tip / zoom, null);
+          final shape = stroke.geometry!;
+          expect(shape.kind, GeometryKind.triangle);
+          expect(shape.anchors.first, tip / zoom);
+          for (var i = 0; i < fixed.length; i++) {
+            expect((shape.anchors[i + 1] - fixed[i]).distance, lessThan(1e-9));
+          }
+          expect(stroke.positions.first, stroke.positions.last);
         }
         final before = stroke.positions;
         hold.cancel();
         expect(Pen.currentPen.onDragEnd()!.positions, before);
-        expect(stroke.geometry!.kind, GeometryKind.polyline);
+        for (final saved in [stroke.copy(), read(stroke.toJson())]) {
+          expect(saved.geometry!.kind, GeometryKind.triangle);
+          expect(saved.geometry!.anchors, hasLength(3));
+          expect(
+            (saved.geometry!.anchors.first * zoom - const Offset(24, 200))
+                .distance,
+            lessThan(.001),
+          );
+        }
+      }
+    },
+  );
+
+  testWidgets('lifting away from the start keeps three open edges', (
+    tester,
+  ) async {
+    begin(edges([o, b, c, d]));
+    await tester.pump(HoldLine.delay);
+    final fixed = stroke.geometry!.anchors.take(3).toList();
+    hold.update(const Offset(40, 100), const Offset(40, 100), null);
+    hold.cancel();
+    expect(Pen.currentPen.onDragEnd()!.geometry!.kind, GeometryKind.polyline);
+    expect(stroke.geometry!.anchors.take(3), fixed);
+  });
+
+  test(
+    'closed corner aligns both axes and picks the smaller angular error',
+    () {
+      final shape = HoldGeometry(.triangle, [
+        o,
+        const Offset(100, 8),
+        const Offset(7, 100),
+      ]);
+      expect(
+        shape.moveCorner(0, const Offset(1, 1), align: true).anchors.first,
+        const Offset(7, 8),
+      );
+      for (final pair in [
+        [const Offset(100, 6), const Offset(-200, 8)],
+        [const Offset(-200, 8), const Offset(100, 6)],
+      ]) {
+        expect(
+          HoldGeometry(.triangle, [
+            o,
+            ...pair,
+          ]).moveCorner(0, o, align: true).anchors.first,
+          const Offset(0, 8),
+        );
       }
     },
   );
@@ -302,20 +350,54 @@ void main() {
     expect(after.radii.dy, closeTo(before.radii.dy * 1.5, .001));
   });
 
-  testWidgets('a closed square reopens with all four corners locked', (
-    tester,
-  ) async {
-    begin(cases[GeometryKind.square]!);
-    await tester.pump(HoldLine.delay);
-    final fixed = stroke.geometry!.anchors;
-    final tip = fixed.last + const Offset(4, -150);
-    hold.update(tip, tip, null);
-    expect(stroke.geometry!.anchors.take(4), fixed);
-    expect(stroke.geometry!.anchors.last.dx, fixed.last.dx);
-    hold.update(o, o, null);
-    expect(stroke.geometry!.kind, GeometryKind.square);
-    expect(stroke.geometry!.anchors, fixed);
-  });
+  testWidgets(
+    'initially closed shapes absorb 12px, then move only their shared corner',
+    (tester) async {
+      for (final zoom in [.5, 4.0]) {
+        for (final kind in [
+          GeometryKind.square,
+          GeometryKind.rectangle,
+          GeometryKind.triangle,
+          GeometryKind.quadrilateral,
+          GeometryKind.polygon,
+        ]) {
+          final path = cases[kind]!;
+          begin(path, zoom: zoom);
+          await tester.pump(HoldLine.delay);
+          final initial = stroke.geometry!;
+          void move(Offset delta) {
+            final p = path.last + delta;
+            hold.update(p, p / zoom, null);
+          }
+
+          move(const Offset(11, 1));
+          expect(stroke.geometry!.kind, kind);
+          expect(stroke.geometry!.anchors, initial.anchors);
+          move(const Offset(-120, -160));
+          final edited = stroke.geometry!;
+          expect(
+            edited.kind,
+            kind == GeometryKind.square || kind == GeometryKind.rectangle
+                ? GeometryKind.quadrilateral
+                : kind,
+          );
+          for (var i = 1; i < initial.anchors.length; i++) {
+            expect(
+              (edited.anchors[i] - initial.anchors[i]).distance,
+              lessThan(1e-9),
+            );
+          }
+          expect(
+            ((edited.anchors.first - initial.anchors.first) * zoom -
+                    const Offset(-112.8, -150.4))
+                .distance,
+            lessThan(.001),
+          );
+          expect(read(stroke.toJson()).geometry!.kind, edited.kind);
+        }
+      }
+    },
+  );
 
   test('held letter-sized gestures above the minimum are deliberate', () {
     final recognizer = HoldRecognizer(1);

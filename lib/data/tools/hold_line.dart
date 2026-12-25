@@ -34,7 +34,7 @@ class HoldLine {
   var _cancelled = false;
   var _extent = 0.0, _scale = 1.0;
   HoldGeometry? _locked;
-  var _closed = false;
+  Offset? _cornerOffset;
   var _initialRadius = 0.0;
   late Offset _tip;
   late double _distance;
@@ -83,7 +83,7 @@ class HoldLine {
         : null;
     if (geometry == null) return;
     _locked = geometry;
-    _closed = geometry.kind.closed;
+
     if (geometry.kind.oval)
       _initialRadius = (_tip - geometry.anchors.first).distance;
     stroke.setGeometry(geometry);
@@ -109,16 +109,28 @@ class HoldLine {
     } else if (original.kind == .parabola) {
       stroke.setGeometry(original.moveParabolaPoint(2, tip));
     } else {
-      final fixed = original.kind.closed ? a : a.sublist(0, a.length - 1);
-      final radius = _closed ? HoldConfig.reopen : HoldConfig.close;
-      _closed =
-          fixed.length >= 3 && (tip - fixed.first).distance * _scale <= radius;
-      if (_closed) {
+      if (original.kind.closed) {
+        // Subtract the initial dead zone once. Persist the grab offset so
+        // subsequent changes of direction are tracked one-to-one.
+        if (_cornerOffset == null) {
+          final delta = tip - _tip;
+          final slop = HoldConfig.closedDragSlop / _scale;
+          if (delta.distance <= slop) return;
+          _cornerOffset = a.first - _tip - delta * (slop / delta.distance);
+        }
         stroke.setGeometry(
-          original.kind.closed
-              ? original
-              : HoldGeometry(polygonKind(fixed.length), fixed),
+          original.moveCorner(0, tip + _cornerOffset!, align: true),
         );
+        return;
+      }
+
+      final fixed = a.sublist(0, a.length - 1);
+      if (fixed.length >= 3 &&
+          (tip - fixed.first).distance * _scale <= HoldConfig.close) {
+        final closed = HoldGeometry(polygonKind(fixed.length), fixed);
+        _locked = closed;
+        _cornerOffset = Offset.zero;
+        stroke.setGeometry(closed.moveCorner(0, tip, align: true));
       } else {
         stroke.setGeometry(
           HoldGeometry(.polyline, [...fixed, snapEdge(fixed.last, tip)]),

@@ -11,7 +11,8 @@ abstract final class HoldConfig {
   static const minEdge = 24.0;
   static const minTurn = 25 * pi / 180;
   static const close = 24.0;
-  static const reopen = 32.0;
+  static const closedDragSlop = 12.0;
+  static const cornerSnap = 6 * pi / 180;
   static const rightAngleError = 10 * pi / 180;
   static const oppositeError = .15;
   static const squareError = .12;
