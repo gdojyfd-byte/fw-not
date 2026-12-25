@@ -25,6 +25,7 @@ class CanvasGestureDetector extends StatefulWidget {
     required this.onDrawStart,
     required this.onDrawUpdate,
     required this.onDrawEnd,
+    required this.onDrawInterrupted,
     required this.updatePointerData,
     required this.onHovering,
     required this.onHoveringEnd,
@@ -47,6 +48,7 @@ class CanvasGestureDetector extends StatefulWidget {
   final ValueChanged<ScaleStartDetails> onDrawStart;
   final ValueChanged<ScaleUpdateDetails> onDrawUpdate;
   final ValueChanged<ScaleEndDetails> onDrawEnd;
+  final VoidCallback onDrawInterrupted;
 
   /// Called when the pressure of the stylus changes.
   /// The [pressure] value is normalized into a range of 0 to 1.
@@ -479,7 +481,12 @@ class CanvasGestureDetectorState extends State<CanvasGestureDetector> {
     return Stack(
       children: [
         Listener(
-          onPointerDown: _listenerPointerEvent,
+          onPointerDown: (event) {
+            // A new contact interrupts any hold already in progress.
+            widget.onDrawInterrupted();
+            _listenerPointerEvent(event);
+          },
+          onPointerCancel: (_) => widget.onDrawInterrupted(),
           onPointerMove: _listenerPointerEvent,
           onPointerUp: _listenerPointerUpEvent,
           onPointerHover: _listenerPointerHoverEvent,
