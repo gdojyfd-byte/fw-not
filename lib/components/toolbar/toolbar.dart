@@ -347,6 +347,15 @@ class _ToolbarState extends State<Toolbar> {
                     config: QuillSimpleToolbarConfig(
                       axis: axis,
                       multiRowsDisplay: false,
+                      // A text dropdown cannot fit a one-button-wide rail.
+                      toolbarSize: 36,
+                      headerStyleType: .buttons,
+                      buttonOptions: QuillSimpleToolbarButtonOptions(
+                        selectHeaderStyleButtons:
+                            QuillToolbarSelectHeaderStyleButtonsOptions(
+                              axis: axis,
+                            ),
+                      ),
                       showUndo: false,
                       showRedo: false,
                       showFontSize: false,

@@ -1,5 +1,7 @@
 import 'dart:ui' show PointerDeviceKind;
 
+import 'package:flutter_quill/flutter_quill.dart'
+    show FlutterQuillLocalizations, QuillSimpleToolbar;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/canvas/hud/canvas_gesture_lock_btn.dart';
@@ -8,6 +10,7 @@ import 'package:saber/components/theming/saber_theme.dart';
 import 'package:saber/components/toolbar/color_bar.dart';
 import 'package:saber/components/toolbar/dock_effects.dart';
 import 'package:saber/components/toolbar/dock_layout.dart';
+import 'package:saber/components/toolbar/export_bar.dart';
 import 'package:saber/components/toolbar/floating_dock.dart';
 import 'package:saber/components/toolbar/pen_modal.dart';
 import 'package:saber/components/toolbar/toolbar_button.dart';
@@ -40,6 +43,7 @@ void main() {
     await tester.pumpWidget(
       TranslationProvider(
         child: MaterialApp(
+          localizationsDelegates: const [FlutterQuillLocalizations.delegate],
           theme: SaberTheme.createThemeFromSeed(
             FloatingDock.purple,
             .light,
@@ -187,6 +191,51 @@ void main() {
         await tester.tap(find.byTooltip(t.editor.toolbar.toggleColors));
         await tester.pumpAndSettle();
       }
+    },
+  );
+
+  testWidgets(
+    'text, fullscreen and export survive docking and a narrow viewport',
+    (tester) async {
+      await open(tester);
+      final labels = t.editor.toolbar;
+      await tester.tap(find.byTooltip(labels.text));
+      await tester.pump();
+      for (final position in DockPosition.values) {
+        stows.editorDock.value = position.name;
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        final format = tester.getRect(find.byType(QuillSimpleToolbar));
+        expect(format.overlaps(tester.getRect(dock)), isFalse);
+        expect(tester.takeException(), isNull);
+      }
+      await tester.tap(find.byTooltip(labels.text));
+      await tester.pumpAndSettle();
+      stows.editorToolbarShowInFullscreen.value = false;
+      addTearDown(() => stows.editorToolbarShowInFullscreen.value = true);
+      await tester.tap(find.byTooltip(labels.fullscreen));
+      await tester.pumpAndSettle();
+      expect(dock, findsNothing);
+      expect(
+        tester.widget<DockLayout>(find.byType(DockLayout)).bounds,
+        Rect.zero,
+      );
+      await tester.tap(find.byType(FloatingActionButton));
+      await tester.pumpAndSettle();
+      expect(dock, findsOneWidget);
+      tester.view.physicalSize = const Size(320, 420);
+      stows.editorDock.value = 'down';
+      await tester.pumpAndSettle();
+      final export = find.byTooltip(labels.export);
+      await tester.ensureVisible(export);
+      await tester.pumpAndSettle();
+      await tester.tap(export);
+      await tester.pumpAndSettle();
+      expect(find.byType(ExportBar), findsOneWidget);
+      expect(
+        tester.getRect(find.byType(ExportBar)).overlaps(tester.getRect(dock)),
+        isFalse,
+      );
     },
   );
 }
