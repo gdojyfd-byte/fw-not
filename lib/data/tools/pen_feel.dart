@@ -25,6 +25,14 @@ class PenFeel {
   final double sharpness, pressure, stability;
   final bool active;
 
+  PenFeel adjust({double? sharpness, double? pressure, double? stability}) =>
+      PenFeel(
+        active: true,
+        sharpness: sharpness ?? this.sharpness,
+        pressure: pressure ?? this.pressure,
+        stability: stability ?? this.stability,
+      );
+
   static PenFeel migrate(StrokeOptions saved, StrokeOptions previousDefault) {
     final same =
         saved.copyWith(

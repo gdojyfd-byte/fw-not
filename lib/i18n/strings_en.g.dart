@@ -1145,6 +1145,21 @@ class Translations$editor$penOptions$en {
 
 	/// en: 'Size'
 	String get size => 'Size';
+
+	/// en: 'Tip sharpness'
+	String get sharpness => 'Tip sharpness';
+
+	/// en: 'Pressure sensitivity'
+	String get sensitivity => 'Pressure sensitivity';
+
+	/// en: 'Stroke stabilization'
+	String get stability => 'Stroke stabilization';
+
+	/// en: 'Reset to defaults'
+	String get reset => 'Reset to defaults';
+
+	/// en: 'Draw and hold'
+	String get drawHold => 'Draw and hold';
 }
 
 // Path: editor.colors

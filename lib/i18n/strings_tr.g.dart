@@ -714,6 +714,11 @@ class _Translations$editor$penOptions$tr extends Translations$editor$penOptions$
 
 	// Translations
 	@override String get size => 'Boyut';
+	@override String get sharpness => 'Uç keskinliği';
+	@override String get sensitivity => 'Basınç duyarlılığı';
+	@override String get stability => 'Çizgi sabitleme';
+	@override String get reset => 'Varsayılana dön';
+	@override String get drawHold => 'Çiz ve tut';
 }
 
 // Path: editor.colors
