@@ -287,7 +287,7 @@ update:
   downloadNotAvailableYet: The download isn't available yet for your platform. Please check back shortly.
 editor:
   toolbar:
-    moveDock: Hold and drag to move the toolbar
+    moveDock: Drag to move the toolbar
     toggleColors: Toggle colors (Ctrl C)
     select: Select
     toggleEraser: Toggle eraser (Ctrl E)

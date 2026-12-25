@@ -6,6 +6,7 @@ import 'package:saber/components/toolbar/dock_effects.dart';
 import 'package:saber/components/toolbar/dock_layout.dart';
 import 'package:saber/data/editor/dock_position.dart';
 import 'package:saber/data/prefs.dart';
+import 'package:saber/data/tools/pen.dart';
 import 'package:saber/i18n/strings.g.dart';
 
 class FloatingDock extends StatefulWidget {
@@ -38,7 +39,6 @@ class _FloatingDockState extends State<FloatingDock>
     duration: const Duration(milliseconds: 430),
     value: 1,
   );
-  final _pointers = <int>{};
   PointerDownEvent? _start;
   late Offset _origin;
   Offset? _drag;
@@ -46,17 +46,17 @@ class _FloatingDockState extends State<FloatingDock>
   DockPosition? _target;
 
   void _gripDown(PointerDownEvent e) {
-    // The enclosing Listener sees this same event after the handle. Reject
-    // contacts that arrive during another stroke, and styluses even when idle.
-    if (_pointers.isNotEmpty || e.buttons != kPrimaryButton) return;
-    if (e.kind != .mouse && (e.kind != .touch || e.radiusMajor > 24)) return;
-    _start = e;
+    // A fresh grip down supersedes a lost up/cancel. Other page contacts
+    // (including a resting hand) are unrelated to this pointer.
+    _cancel();
+    if (Pen.currentStroke != null) return;
+    setState(() => _start = e);
   }
 
   void _cancel() {
-    _start = null;
-    if (_drag == null) return;
+    if (_start == null) return;
     setState(() {
+      _start = null;
       _drag = null;
       _target = null;
     });
@@ -66,17 +66,9 @@ class _FloatingDockState extends State<FloatingDock>
     final start = _start;
     if (start == null || e.pointer != start.pointer) return;
     final delta = e.position - start.position;
-    if (e.kind == .touch && e.radiusMajor > 24) {
-      _cancel();
-      return;
-    }
+    if (Pen.currentStroke != null) return _cancel();
     if (_drag == null) {
-      if (delta.distance < (e.kind == .mouse ? 5 : 12)) return;
-      if (e.kind == .touch &&
-          e.timeStamp - start.timeStamp < const Duration(milliseconds: 260)) {
-        _cancel();
-        return;
-      }
+      if (delta.distance < 8) return;
       _origin = dock.topLeft;
       _snap.stop();
     }
@@ -87,10 +79,9 @@ class _FloatingDockState extends State<FloatingDock>
   }
 
   void _up(PointerUpEvent e, Rect dock) {
-    _pointers.remove(e.pointer);
     if (e.pointer != _start?.pointer) return;
+    if (_target == null || Pen.currentStroke != null) return _cancel();
     _start = null;
-    if (_target == null) return;
     _release = dock.center;
     stows.editorDock.value = _target!.name;
     setState(() {
@@ -143,15 +134,10 @@ class _FloatingDockState extends State<FloatingDock>
               position: position,
               bounds: widget.hidden ? Rect.zero : dock,
               child: Listener(
-                onPointerDown: (e) {
-                  _pointers.add(e.pointer);
-                  if (_pointers.length > 1) _cancel();
-                },
                 onPointerMove: (e) => _move(e, dock, size),
                 onPointerUp: (e) => _up(e, dock),
                 onPointerCancel: (e) {
-                  _pointers.remove(e.pointer);
-                  _cancel();
+                  if (e.pointer == _start?.pointer) _cancel();
                 },
                 child: Stack(
                   fit: StackFit.expand,
@@ -197,25 +183,46 @@ class _FloatingDockState extends State<FloatingDock>
           behavior: HitTestBehavior.opaque,
           onPointerDown: _gripDown,
           child: SizedBox.square(
-            dimension: cell,
+            dimension: 48,
             child: Center(
-              child: SizedBox(
-                width: vertical ? 20 : 12,
-                height: vertical ? 12 : 20,
-                child: Wrap(
-                  direction: vertical ? Axis.vertical : Axis.horizontal,
-                  spacing: 4,
-                  runSpacing: 4,
-                  children: [
-                    for (var i = 0; i < 6; i++)
-                      const DecoratedBox(
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: Color(0xffb8accd),
+              child: Transform.scale(
+                scale:
+                    _start != null && !MediaQuery.disableAnimationsOf(context)
+                    ? 1.16
+                    : 1,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      if (_start != null)
+                        BoxShadow(
+                          color: accent,
+                          blurRadius: 12,
+                          spreadRadius: 6,
                         ),
-                        child: SizedBox.square(dimension: 4),
-                      ),
-                  ],
+                    ],
+                  ),
+                  child: SizedBox(
+                    width: vertical ? 20 : 12,
+                    height: vertical ? 12 : 20,
+                    child: Wrap(
+                      direction: vertical ? Axis.vertical : Axis.horizontal,
+                      spacing: 4,
+                      runSpacing: 4,
+                      children: [
+                        for (var i = 0; i < 6; i++)
+                          DecoratedBox(
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: _start == null
+                                  ? const Color(0xffb8accd)
+                                  : Colors.white,
+                            ),
+                            child: const SizedBox.square(dimension: 4),
+                          ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -223,6 +230,7 @@ class _FloatingDockState extends State<FloatingDock>
         ),
       ),
     );
+    const slot = SizedBox.square(dimension: cell);
     final separator = SizedBox(
       width: vertical ? cell : DockLayout.separator,
       height: vertical ? DockLayout.separator : cell,
@@ -238,12 +246,12 @@ class _FloatingDockState extends State<FloatingDock>
             physics: _drag == null
                 ? null
                 : const NeverScrollableScrollPhysics(),
-            child: Wrap(children: [grip, ...widget.buttons]),
+            child: Wrap(children: [slot, ...widget.buttons]),
           )
         : Flex(
             direction: axis,
             children: [
-              grip,
+              slot,
               Expanded(
                 child: SingleChildScrollView(
                   scrollDirection: axis,
@@ -282,15 +290,25 @@ class _FloatingDockState extends State<FloatingDock>
       ),
       child: Material(
         type: MaterialType.transparency,
-        child: Padding(
-          padding: const EdgeInsets.all(DockLayout.padding),
-          child: ScrollConfiguration(
-            behavior: ScrollConfiguration.of(context).copyWith(
-              scrollbars: false,
-              dragDevices: {...PointerDeviceKind.values},
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(DockLayout.padding),
+              child: ScrollConfiguration(
+                behavior: ScrollConfiguration.of(context).copyWith(
+                  scrollbars: false,
+                  dragDevices: {...PointerDeviceKind.values},
+                ),
+                child: TooltipVisibility(visible: _drag == null, child: tools),
+              ),
             ),
-            child: TooltipVisibility(visible: _drag == null, child: tools),
-          ),
+            Positioned(
+              left: DockLayout.padding - 1,
+              top: DockLayout.padding - 1,
+              child: grip,
+            ),
+          ],
         ),
       ),
     );

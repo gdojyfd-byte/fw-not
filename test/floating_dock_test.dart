@@ -68,40 +68,84 @@ void main() {
   final effects = find.byWidgetPredicate(
     (w) => w is CustomPaint && w.painter is DockEffects,
   );
-  const hold = Duration(milliseconds: 330);
+  Future<void> drag(
+    WidgetTester tester,
+    PointerDeviceKind kind,
+    Offset to,
+  ) async {
+    final from = tester.getCenter(grip);
+    final g = await tester.startGesture(from, kind: kind);
+    for (final step in [.005, .02, .06, .18, .36, .68, .9, 1.0]) {
+      await g.moveTo(Offset.lerp(from, to, step)!);
+      await tester.pump(const Duration(milliseconds: 8));
+    }
+    await g.up();
+    await tester.pumpAndSettle();
+  }
 
-  testWidgets('only an intentional grip drag changes the dock', (tester) async {
+  testWidgets('immediate grip from every anchor to every other anchor', (
+    tester,
+  ) async {
+    await open(tester, reduce: true);
+    expect(tester.getSize(grip), const Size.square(48));
+    final area = tester.getRect(find.byType(FloatingDock));
+    final kinds = [
+      PointerDeviceKind.touch,
+      PointerDeviceKind.stylus,
+      PointerDeviceKind.mouse,
+    ];
+    for (final start in DockPosition.values) {
+      for (final end in DockPosition.values) {
+        if (start == end) continue;
+        stows.editorDock.value = start.name;
+        await tester.pumpAndSettle();
+        await drag(
+          tester,
+          kinds[(start.index + end.index) % 3],
+          end.alignment.withinRect(area.deflate(12)),
+        );
+        expect(stows.dockPosition, end, reason: '$start to $end');
+        expect(Pen.currentStroke, isNull);
+      }
+    }
+    expect(
+      tester
+          .state<EditorState>(find.byType(Editor))
+          .coreInfo
+          .pages
+          .first
+          .strokes,
+      isEmpty,
+    );
+  });
+
+  testWidgets('tap, cancel, resting hand and active ink', (tester) async {
     await open(tester);
     final from = tester.getCenter(grip);
     const to = Offset(30, 100);
-    Future<void> drag(PointerDeviceKind kind, Duration wait) async {
-      final g = await tester.startGesture(from, kind: kind);
-      await g.moveTo(to, timeStamp: wait);
-      await tester.pump();
-      await g.up();
-      await tester.pumpAndSettle();
-    }
-
-    await drag(.stylus, hold);
-    await drag(.invertedStylus, hold);
-    await drag(.touch, Duration.zero);
-    final stylus = await tester.startGesture(
-      const Offset(400, 400),
-      kind: .stylus,
-    );
-    await drag(.touch, hold);
-    await stylus.cancel();
-    expect(stows.dockPosition, DockPosition.down);
     final g = await tester.startGesture(from);
-    await g.moveTo(to, timeStamp: hold);
+    await g.moveBy(const Offset(7, 0));
+    await tester.pump();
+    expect(effects, findsNothing);
+    await g.moveBy(const Offset(1, 0));
     await tester.pump();
     expect(effects, findsOneWidget);
     await g.cancel();
     await tester.pumpAndSettle();
+    final stylus = await tester.startGesture(
+      const Offset(400, 400),
+      kind: .stylus,
+    );
+    await stylus.moveBy(const Offset(55, 20));
+    await tester.pump();
+    expect(Pen.currentStroke, isNotNull);
+    await drag(tester, .touch, to);
+    await stylus.up();
     expect(stows.dockPosition, DockPosition.down);
-    await drag(.touch, hold);
+    final palm = await tester.startGesture(const Offset(480, 440));
+    await drag(tester, .stylus, to);
+    await palm.cancel();
     expect(stows.dockPosition, DockPosition.topLeft);
-    expect(tester.getSize(dock), const Size.square(194));
     final mouse = await tester.startGesture(
       tester.getCenter(grip),
       kind: .mouse,

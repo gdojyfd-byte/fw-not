@@ -1101,8 +1101,8 @@ class Translations$editor$toolbar$en {
 
 	// Translations
 
-	/// en: 'Hold and drag to move the toolbar'
-	String get moveDock => 'Hold and drag to move the toolbar';
+	/// en: 'Drag to move the toolbar'
+	String get moveDock => 'Drag to move the toolbar';
 
 	/// en: 'Toggle colors (Ctrl C)'
 	String get toggleColors => 'Toggle colors (Ctrl C)';
