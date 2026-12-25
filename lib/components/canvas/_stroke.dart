@@ -342,11 +342,36 @@ class Stroke {
     return sqrLength >= sqrMinLength;
   }
 
+  /// Bound both perpendicular error and backtracking. A narrow loop or a
+  /// retraced letter can stay close to the axis without being a line.
+  bool followsLine(double tolerance) {
+    if (points.length < 2) return false;
+    final start = points.first;
+    final dx = points.last.dx - start.dx;
+    final dy = points.last.dy - start.dy;
+    final lengthSquared = dx * dx + dy * dy;
+    if (lengthSquared == 0) return false;
+    final limit = tolerance * lengthSquared;
+    var furthest = 0.0;
+    for (final point in points) {
+      final x = point.dx - start.dx;
+      final y = point.dy - start.dy;
+      final projection = x * dx + y * dy;
+      if ((x * dy - y * dx).abs() > limit || furthest - projection > limit) {
+        return false;
+      }
+      furthest = max(furthest, projection);
+    }
+    return true;
+  }
+
+  static const _defaultSnapAngle = 5 * pi / 180;
+
   /// Replaces the points in this stroke with a straight line.
   ///
   /// If the resulting line is close to horizontal or vertical,
   /// it will be snapped to be exactly horizontal or vertical.
-  void convertToLine() {
+  void convertToLine({double snapAngle = _defaultSnapAngle}) {
     assert(points.length >= 2);
 
     // Use the average pressure
@@ -361,7 +386,11 @@ class Stroke {
     );
 
     // Snap to the horizontal or vertical axis
-    (firstPoint, lastPoint) = snapLine(firstPoint, lastPoint);
+    (firstPoint, lastPoint) = snapLine(
+      firstPoint,
+      lastPoint,
+      snapAngle: snapAngle,
+    );
 
     points.clear();
     points.add(firstPoint);
@@ -372,17 +401,27 @@ class Stroke {
     options.end.taperEnabled = false;
   }
 
+  void moveLineEnd(Offset position, {required double snapAngle}) {
+    final end = PointVector.fromOffset(
+      offset: position,
+      pressure: points.first.pressure,
+    );
+    final (_, snapped) = snapLine(points.first, end, snapAngle: snapAngle);
+    points[1] = points[2] = snapped;
+    markPolygonNeedsUpdating();
+  }
+
   /// Snaps a line to either horizontal or vertical
   /// if the angle is close enough.
   static (PointVector firstPoint, PointVector lastPoint) snapLine(
     PointVector firstPoint,
-    PointVector lastPoint,
-  ) {
+    PointVector lastPoint, {
+    double snapAngle = _defaultSnapAngle,
+  }) {
     final dx = (lastPoint.dx - firstPoint.dx).abs();
     final dy = (lastPoint.dy - firstPoint.dy).abs();
     final angle = atan2(dy, dx);
 
-    const snapAngle = 5 * pi / 180; // 5 degrees
     if (angle < snapAngle) {
       // snap to horizontal
       return (

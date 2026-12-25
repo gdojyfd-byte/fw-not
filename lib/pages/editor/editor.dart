@@ -42,6 +42,7 @@ import 'package:saber/data/prefs.dart';
 import 'package:saber/data/tools/_tool.dart';
 import 'package:saber/data/tools/eraser.dart';
 import 'package:saber/data/tools/highlighter.dart';
+import 'package:saber/data/tools/hold_line.dart';
 import 'package:saber/data/tools/laser_pointer.dart';
 import 'package:saber/data/tools/pen.dart';
 import 'package:saber/data/tools/pencil.dart';
@@ -155,6 +156,7 @@ class EditorState extends State<Editor> {
   }();
   Tool get currentTool => _currentTool;
   set currentTool(Tool tool) {
+    _holdLine?.cancel();
     _currentTool = tool;
     if (tool is! Eraser) _lastNonEraserTool = tool;
     stows.lastTool.value = tool.toolId;
@@ -516,6 +518,7 @@ class EditorState extends State<Editor> {
   Offset moveOffset = .zero;
 
   var isHovering = true;
+  HoldLine? _holdLine;
   int? dragPageIndex;
   PointerDeviceKind? currentPointerKind;
   double? currentPressure;
@@ -565,6 +568,8 @@ class EditorState extends State<Editor> {
     final page = coreInfo.pages[dragPageIndex!];
     final position = page.renderBox!.globalToLocal(details.focalPoint);
     history.canRedo = false;
+    _holdLine?.cancel();
+    _holdLine = null;
 
     if (currentTool is Pen) {
       (currentTool as Pen).onDragStart(
@@ -573,6 +578,16 @@ class EditorState extends State<Editor> {
         dragPageIndex!,
         currentPressure,
       );
+      if (HoldLine.appliesTo(
+        currentTool.toolId,
+        stows.holdToStraighten.value,
+      )) {
+        _holdLine = HoldLine(
+          Pen.currentStroke!,
+          details.focalPoint,
+          page.redrawStrokes,
+        );
+      }
     } else if (currentTool is Eraser) {
       for (final stroke in (currentTool as Eraser).checkForOverlappingStrokes(
         position,
@@ -615,7 +630,12 @@ class EditorState extends State<Editor> {
     Offset offset = position - previousPosition;
 
     if (currentTool is Pen) {
-      (currentTool as Pen).onDragUpdate(position, currentPressure);
+      final hold = _holdLine;
+      if (hold != null && hold.stroke == Pen.currentStroke) {
+        hold.update(details.focalPoint, position, currentPressure);
+      } else {
+        (currentTool as Pen).onDragUpdate(position, currentPressure);
+      }
       page.redrawStrokes();
     } else if (currentTool is Eraser) {
       for (final stroke in (currentTool as Eraser).checkForOverlappingStrokes(
@@ -759,6 +779,9 @@ class EditorState extends State<Editor> {
   }
 
   void onDrawEnd(ScaleEndDetails details) {
+    final hold = _holdLine;
+    hold?.cancel();
+    _holdLine = null;
     if (dragPageIndex == null) {
       return;
     }
@@ -770,7 +793,8 @@ class EditorState extends State<Editor> {
         if (newStroke == null) return;
         if (newStroke.isEmpty) return;
 
-        if (stows.autoStraightenLines.value &&
+        if (hold == null &&
+            stows.autoStraightenLines.value &&
             currentTool is! ShapePen &&
             newStroke.isStraightLine()) {
           newStroke.convertToLine();
@@ -1442,6 +1466,7 @@ class EditorState extends State<Editor> {
       onDrawStart: onDrawStart,
       onDrawUpdate: onDrawUpdate,
       onDrawEnd: onDrawEnd,
+      onDrawInterrupted: () => _holdLine?.cancel(),
       onHovering: onHovering,
       onHoveringEnd: onHoveringEnd,
       onStylusButtonChanged: onStylusButtonChanged,
@@ -1691,6 +1716,7 @@ class EditorState extends State<Editor> {
         return PopScope(
           canPop: savingState == .saved,
           onPopInvokedWithResult: (didPop, _) {
+            if (didPop) _holdLine?.cancel();
             switch (savingState) {
               case .waitingToSave:
                 assert(!didPop);
@@ -2092,6 +2118,7 @@ class EditorState extends State<Editor> {
 
   @override
   void dispose() {
+    _holdLine?.cancel();
     unawaited(_cleanUpAsync());
 
     DynamicMaterialApp.removeFullscreenListener(_setState);
