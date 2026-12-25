@@ -386,7 +386,9 @@ class _ToolbarState extends State<Toolbar> {
   @override
   void dispose() {
     DynamicMaterialApp.removeFullscreenListener(_setState);
-    DynamicMaterialApp.setFullscreen(false, updateSystem: true);
+    if (DynamicMaterialApp.isFullscreen) {
+      DynamicMaterialApp.setFullscreen(false, updateSystem: true);
+    }
 
     toolOptionsType.dispose();
     _removeKeybindings();

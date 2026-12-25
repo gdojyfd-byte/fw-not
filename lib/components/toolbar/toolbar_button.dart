@@ -27,7 +27,10 @@ class const ToolbarIconButton({
         child: IconButton(
           style: IconButton.styleFrom(
             fixedSize: const Size.square(44),
+            // Yaru sets a 34 px maximum and compact density on desktop.
             minimumSize: const Size.square(44),
+            maximumSize: const Size.square(44),
+            visualDensity: VisualDensity.standard,
             padding: EdgeInsets.zero,
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             backgroundColor: selected && enabled ? accent : Colors.transparent,
