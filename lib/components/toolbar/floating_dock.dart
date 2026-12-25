@@ -66,6 +66,10 @@ class _FloatingDockState extends State<FloatingDock>
     final start = _start;
     if (start == null || e.pointer != start.pointer) return;
     final delta = e.position - start.position;
+    if (e.kind == .touch && e.radiusMajor > 24) {
+      _cancel();
+      return;
+    }
     if (_drag == null) {
       if (delta.distance < (e.kind == .mouse ? 5 : 12)) return;
       if (e.kind == .touch &&
@@ -231,6 +235,9 @@ class _FloatingDockState extends State<FloatingDock>
     );
     final tools = position.corner
         ? SingleChildScrollView(
+            physics: _drag == null
+                ? null
+                : const NeverScrollableScrollPhysics(),
             child: Wrap(children: [grip, ...widget.buttons]),
           )
         : Flex(
@@ -282,7 +289,7 @@ class _FloatingDockState extends State<FloatingDock>
               scrollbars: false,
               dragDevices: {...PointerDeviceKind.values},
             ),
-            child: tools,
+            child: TooltipVisibility(visible: _drag == null, child: tools),
           ),
         ),
       ),
@@ -292,11 +299,7 @@ class _FloatingDockState extends State<FloatingDock>
   Widget _panel(DockPosition position, Rect dock, Size size) {
     const gap = DockLayout.gap;
     final a = position.alignment;
-    final side =
-        position.vertical ||
-        (position.corner &&
-            size.width - dock.width >= 360 &&
-            size.width > size.height);
+    final side = DockLayout.panelOnSide(size, position);
     final menu = widget.panel(side ? Axis.vertical : Axis.horizontal);
     if (menu == null) return const SizedBox.shrink();
     final area = Rect.fromLTRB(

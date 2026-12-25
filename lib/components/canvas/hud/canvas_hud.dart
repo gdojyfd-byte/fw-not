@@ -5,6 +5,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/canvas/hud/canvas_gesture_lock_btn.dart';
 import 'package:saber/components/canvas/hud/canvas_zoom_indicator.dart';
+import 'package:saber/components/toolbar/dock_layout.dart';
 import 'package:saber/data/extensions/matrix4_extensions.dart';
 import 'package:saber/i18n/strings.g.dart';
 
@@ -57,49 +58,50 @@ class CanvasHud extends HookWidget {
         duration: const Duration(milliseconds: 200),
         child: Stack(
           children: [
-            Positioned(
-              top: 5,
-              left: 5,
-              child: CanvasGestureLockBtn(
-                lock: zoomLock,
-                setLock: setZoomLock,
-                icon: zoomLock ? Icons.lock : Icons.lock_open,
-                tooltip: zoomLock
-                    ? t.editor.hud.unlockZoom
-                    : t.editor.hud.lockZoom,
-              ),
-            ),
-            Positioned(
-              top: 45,
-              left: 5,
-              child: CanvasGestureLockBtn(
-                lock: singleFingerPanLock,
-                setLock: setSingleFingerPanLock,
-                icon: singleFingerPanLock ? Icons.pinch : Icons.swipe_up,
-                tooltip: singleFingerPanLock
-                    ? t.editor.hud.unlockSingleFingerPan
-                    : t.editor.hud.lockSingleFingerPan,
-              ),
-            ),
-            Positioned(
-              top: 85,
-              left: 5,
-              child: CanvasGestureLockBtn(
-                lock: axisAlignedPanLock,
-                setLock: setAxisAlignedPanLock,
-                tooltip: axisAlignedPanLock
-                    ? t.editor.hud.unlockAxisAlignedPan
-                    : t.editor.hud.lockAxisAlignedPan,
-                child: AnimatedRotation(
-                  duration: const Duration(milliseconds: 200),
-                  turns: axisAlignedPanLock ? 0 : 1 / 8,
-                  child: const Icon(Symbols.drag_pan),
+            DockAvoider(
+              alignment: Alignment.topLeft,
+              margin: 5,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CanvasGestureLockBtn(
+                      lock: zoomLock,
+                      setLock: setZoomLock,
+                      icon: zoomLock ? Icons.lock : Icons.lock_open,
+                      tooltip: zoomLock
+                          ? t.editor.hud.unlockZoom
+                          : t.editor.hud.lockZoom,
+                    ),
+                    const SizedBox(height: 6),
+                    CanvasGestureLockBtn(
+                      lock: singleFingerPanLock,
+                      setLock: setSingleFingerPanLock,
+                      icon: singleFingerPanLock ? Icons.pinch : Icons.swipe_up,
+                      tooltip: singleFingerPanLock
+                          ? t.editor.hud.unlockSingleFingerPan
+                          : t.editor.hud.lockSingleFingerPan,
+                    ),
+                    const SizedBox(height: 6),
+                    CanvasGestureLockBtn(
+                      lock: axisAlignedPanLock,
+                      setLock: setAxisAlignedPanLock,
+                      tooltip: axisAlignedPanLock
+                          ? t.editor.hud.unlockAxisAlignedPan
+                          : t.editor.hud.lockAxisAlignedPan,
+                      child: AnimatedRotation(
+                        duration: const Duration(milliseconds: 200),
+                        turns: axisAlignedPanLock ? 0 : 1 / 8,
+                        child: const Icon(Symbols.drag_pan),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
-            Positioned(
-              top: 5,
-              right: 5,
+            DockAvoider(
+              alignment: Alignment.topRight,
+              margin: 5,
               child: AnimatedBuilder(
                 animation: transformationController,
                 builder: (context, _) => CanvasZoomIndicator(

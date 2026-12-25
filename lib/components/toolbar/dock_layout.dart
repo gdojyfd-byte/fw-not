@@ -29,6 +29,12 @@ class DockLayout extends InheritedWidget {
   static const separator = 8.0;
   static const gap = 8.0;
 
+  static bool panelOnSide(Size size, DockPosition position) =>
+      position.vertical ||
+      (position.corner &&
+          size.width >= 4 * cell + 2 * padding + 264 &&
+          size.width > size.height);
+
   static Rect target(Size size, DockPosition position, int count) {
     final margin = min(
       12.0,
@@ -41,7 +47,7 @@ class DockLayout extends InheritedWidget {
     if (position.corner) {
       const edge = 4 * cell + padding * 2;
       // Leave space for a menu below or above the grid in a narrow window.
-      final height = area.width < edge + 240
+      final height = !panelOnSide(size, position)
           ? min(edge, max(thickness, area.height - 112))
           : edge;
       desired = Size(edge, height);
@@ -84,39 +90,48 @@ class DockLayout extends InheritedWidget {
 class const DockAvoider({
   super.key,
   required final Widget child,
-  final bool trailing = false,
+  final Alignment alignment = Alignment.bottomCenter,
+  final double margin = 16,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) => CustomSingleChildLayout(
-    delegate: _AvoidDock(DockLayout.of(context), trailing),
+    delegate: _AvoidDock(DockLayout.of(context), alignment, margin),
     child: child,
   );
 }
 
 class _AvoidDock extends SingleChildLayoutDelegate {
-  const new(this.dock, this.trailing);
+  const new(this.dock, this.alignment, this.margin);
   final Rect dock;
-  final bool trailing;
+  final Alignment alignment;
+  final double margin;
 
   @override
-  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
-      constraints.loosen();
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
+    // Long translations may need to wrap beside a full-height side dock.
+    if (dock.height + 2 * DockLayout.gap >= constraints.maxHeight - 24 &&
+        !dock.isEmpty) {
+      final room =
+          max(dock.left, constraints.maxWidth - dock.right) - DockLayout.gap;
+      if (room >= 128) return constraints.loosen().copyWith(maxWidth: room);
+    }
+    return constraints.loosen();
+  }
 
   @override
   Offset getPositionForChild(Size size, Size childSize) {
-    final dx = size.width - childSize.width;
+    final area = (Offset.zero & size).deflate(margin);
     return DockLayout.avoid(
       dock,
       size,
       childSize,
-      Offset(
-        trailing ? dx - 12 : dx / 2,
-        size.height - childSize.height - (trailing ? 12 : 16),
-      ),
+      alignment.inscribe(childSize, area).topLeft,
     );
   }
 
   @override
   bool shouldRelayout(_AvoidDock oldDelegate) =>
-      oldDelegate.dock != dock || oldDelegate.trailing != trailing;
+      oldDelegate.dock != dock ||
+      oldDelegate.alignment != alignment ||
+      oldDelegate.margin != margin;
 }

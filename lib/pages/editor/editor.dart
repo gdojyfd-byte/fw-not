@@ -1116,7 +1116,8 @@ class EditorState extends State<Editor> {
           _shapeOverlay(selected, page)
         else if (_copiedShape != null && !coreInfo.readOnly)
           DockAvoider(
-            trailing: true,
+            alignment: Alignment.bottomRight,
+            margin: 12,
             child: Material(
               elevation: 3,
               borderRadius: BorderRadius.circular(20),

@@ -2,6 +2,8 @@ import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:saber/components/canvas/hud/canvas_gesture_lock_btn.dart';
+import 'package:saber/components/canvas/hud/canvas_zoom_indicator.dart';
 import 'package:saber/components/toolbar/color_bar.dart';
 import 'package:saber/components/toolbar/dock_effects.dart';
 import 'package:saber/components/toolbar/dock_layout.dart';
@@ -142,14 +144,25 @@ void main() {
           const Size(800, 1280),
           const Size(320, 270),
           const Size(640, 260),
+          const Size(500, 240),
+          const Size(280, 220),
         ]) {
           tester.view.physicalSize = size;
           for (final pos in DockPosition.values) {
             stows.editorDock.value = pos.name;
             await tester.pumpAndSettle();
             check(menu);
+            final viewport = tester.getTopLeft(find.byType(FloatingDock));
+            expect(
+              DockLayout.of(tester.element(grip)).shift(viewport),
+              tester.getRect(dock),
+            );
             expect(find.byType(ToolbarIconButton), findsNWidgets(14));
             if (size.shortestSide >= 800) {
+              check(find.byType(CanvasZoomIndicator));
+              for (var i = 0; i < 3; i++) {
+                check(find.byType(CanvasGestureLockBtn).at(i));
+              }
               final buttons = find.descendant(
                 of: dock,
                 matching: find.byType(IconButton),

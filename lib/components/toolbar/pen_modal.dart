@@ -54,18 +54,22 @@ class _PenModalState<T extends Pen> extends State<PenModal<T>> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: ColoredBox(
-                    color: pen.color.computeLuminance() > .7
-                        ? Colors.blueGrey.shade800
-                        : Colors.grey.shade100,
-                    child: CustomPaint(
-                      painter: InkPreview(pen, feel),
-                      child: const SizedBox(width: double.infinity, height: 58),
+                if (screen.height >= 260)
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: ColoredBox(
+                      color: pen.color.computeLuminance() > .7
+                          ? Colors.blueGrey.shade800
+                          : Colors.grey.shade100,
+                      child: CustomPaint(
+                        painter: InkPreview(pen, feel),
+                        child: const SizedBox(
+                          width: double.infinity,
+                          height: 58,
+                        ),
+                      ),
                     ),
                   ),
-                ),
                 Flexible(
                   child: SingleChildScrollView(
                     child: Column(
