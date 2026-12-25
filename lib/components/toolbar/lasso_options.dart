@@ -105,7 +105,8 @@ class _Settings extends StatelessWidget {
     builder: (context, _) {
       final l = t.editor.fwSelection, bar = t.editor.toolbar;
       final accent = stows.accentColor.value ?? FloatingDock.purple;
-      final fill = accent.computeLuminance() > .35
+      final fill =
+          accent.computeLuminance() > .35 || accent.computeLuminance() < .055
           ? FloatingDock.purple
           : accent;
       final light = Color.lerp(accent, Colors.white, .64)!;

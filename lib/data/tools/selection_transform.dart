@@ -11,6 +11,14 @@ import 'package:saber/data/tools/select.dart';
 extension SelectionBounds on SelectResult {
   bool get locked =>
       strokes.any((s) => s.locked) || images.any((i) => i.locked);
+  String? get commonGroup {
+    final ids = {
+      for (final ink in strokes) ink.groupId,
+      for (final image in images) image.groupId,
+    };
+    return ids.singleOrNull;
+  }
+
   bool get canRotate =>
       images.isEmpty && !strokes.any((s) => s is RectangleStroke);
   Rect get bounds => [
@@ -76,9 +84,11 @@ class SelectionSnapshot {
             ..locked = s.locked
             ..groupId = s.groupId,
       },
-      images = {for (final i in selection.images) i: (i.dstRect, i.locked)};
+      images = {
+        for (final i in selection.images) i: (i.dstRect, i.locked, i.groupId),
+      };
   final Map<Stroke, Stroke> ink;
-  final Map<EditorImage, (Rect, bool)> images;
+  final Map<EditorImage, (Rect, bool, String?)> images;
 
   void restore() {
     for (final entry in ink.entries) {
@@ -99,6 +109,7 @@ class SelectionSnapshot {
     images.forEach((i, state) {
       i
         ..locked = state.$2
+        ..groupId = state.$3
         ..dstRect = state.$1;
     });
   }

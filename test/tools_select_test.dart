@@ -134,6 +134,30 @@ void main() {
         ], touch: true).images,
         [tip],
       );
+      tip.groupId = 'mixed';
+      final far = _strokeWithColor(Colors.black)
+        ..groupId = 'mixed'
+        ..addPoint(const Offset(70, 70));
+      final mixed = Select.inside(
+        select.selectResult.path,
+        0,
+        [far],
+        [tip],
+        touch: true,
+      );
+      expect(mixed.strokes, [far]);
+      expect(mixed.images, [tip]);
+      expect(
+        Select.inside(
+          select.selectResult.path,
+          0,
+          [far],
+          [tip],
+          touch: true,
+          filter: const LassoFilter(types: 1),
+        ).isEmpty,
+        isTrue,
+      );
     });
 
     group('getDominantStrokeColor', () {

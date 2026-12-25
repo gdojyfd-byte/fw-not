@@ -119,13 +119,14 @@ extension _SelectionActions on EditorState {
           image.locked = locked;
         }
       case .group:
-        final group = s.strokes.first.groupId;
-        final id =
-            group != null && s.strokes.every((ink) => ink.groupId == group)
+        final id = s.commonGroup != null
             ? null
             : DateTime.now().microsecondsSinceEpoch.toString();
         for (final ink in s.strokes) {
           ink.groupId = id;
+        }
+        for (final image in s.images) {
+          image.groupId = id;
         }
       case .share:
         await _imageAction(
@@ -202,7 +203,8 @@ extension _SelectionActions on EditorState {
     _selectionStart = event.position;
     _selectionPointer = event.pointer;
     _selectionStylus = event.kind == .stylus;
-    _selectionTimer = Timer(kLongPressTimeout, () {
+    // Do not hide the pen preview while waiting for a paste hold.
+    _pasteTimer = Timer(kLongPressTimeout, () {
       _stopSelectionTimer();
       if (!mounted || !box.attached) return;
       _holdLine?.cancel();
@@ -247,9 +249,11 @@ extension _SelectionActions on EditorState {
           ..onMiscChange = autosaveAfterDelay,
     ];
     for (final image in images) {
+      image.groupId = _freshGroup(groups, image.groupId);
       image.dstRect = image.dstRect.shift(delta);
     }
     _pasteAt = null;
+    createPage(index);
     page.strokes.addAll(strokes);
     page.images.addAll(images);
     history.recordChange(HistoricAdd(strokes: strokes, images: images));

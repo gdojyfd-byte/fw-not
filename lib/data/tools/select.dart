@@ -146,6 +146,24 @@ class Select extends Tool {
         if (expandGroups && s.groupId != null) groups.add(s.groupId!);
       }
     }
+    final photos = images
+        .where(
+          (i) =>
+              filter.types & 16 != 0 &&
+              (filter.includeLocked || !i.locked) &&
+              i is! PdfEditorImage,
+        )
+        .toList();
+    final imageHits = <EditorImage>{};
+    for (final image in photos) {
+      if (!bounds.overlaps(image.dstRect)) continue;
+      if (touch
+          ? intersects(path, Path()..addRect(image.dstRect))
+          : rectPercentInside(path, image.dstRect) >= minPercentInside) {
+        imageHits.add(image);
+        if (expandGroups && image.groupId != null) groups.add(image.groupId!);
+      }
+    }
     return SelectResult(
       pageIndex: pageIndex,
       pageIndexStart: pageIndex,
@@ -155,15 +173,8 @@ class Select extends Tool {
           if (hits.contains(s) || groups.contains(s.groupId)) s,
       ],
       images: [
-        for (final image in images)
-          if (filter.types & 16 != 0 &&
-              (filter.includeLocked || !image.locked) &&
-              image is! PdfEditorImage &&
-              bounds.overlaps(image.dstRect) &&
-              (touch
-                  ? intersects(path, Path()..addRect(image.dstRect))
-                  : rectPercentInside(path, image.dstRect) >= minPercentInside))
-            image,
+        for (final i in photos)
+          if (imageHits.contains(i) || groups.contains(i.groupId)) i,
       ],
     );
   }

@@ -66,6 +66,16 @@ class LassoAdjustment {
         if (!strokes.contains(s)) strokes.add(s);
       }
     }
+    if (target.groupId != null) {
+      for (final image in page.images) {
+        if (image.locked || image.groupId != target.groupId) continue;
+        if (remove) {
+          selection.images.remove(image);
+        } else if (!selection.images.contains(image)) {
+          selection.images.add(image);
+        }
+      }
+    }
     applied = true;
     page.redrawStrokes();
     refresh();

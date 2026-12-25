@@ -6,7 +6,9 @@ import 'package:golden_screenshot/golden_screenshot.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/canvas/_stroke.dart';
 import 'package:saber/data/editor/page.dart';
+import 'package:saber/data/editor/selection_image.dart';
 import 'package:saber/data/flavor_config.dart';
+import 'package:saber/data/prefs.dart';
 import 'package:saber/data/tools/eraser.dart';
 import 'package:saber/data/tools/hold_geometry.dart';
 import 'package:saber/data/tools/select.dart';
@@ -232,5 +234,64 @@ void main() {
     editor.undo();
     expect(a.groupId, isNull);
     await tester.pumpAndSettle();
+    editor.cancelAutosaveAndMarkSaved();
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+    final next = await open(tester);
+    final blank = tester.getCenter(find.byType(Editor));
+    final hold = await tester.startGesture(blank, kind: .stylus);
+    await tester.pump(const Duration(milliseconds: 550));
+    await hold.up();
+    await tester.pumpAndSettle();
+    expect(next.coreInfo.pages.first.strokes, isEmpty);
+    final paste = MaterialLocalizations.of(tester.element(find.byType(Editor)))
+        .pasteButtonLabel;
+    await tester.tap(find.text(paste));
+    await tester.pumpAndSettle();
+    expect(next.coreInfo.pages.first.strokes, hasLength(2));
+    expect(next.coreInfo.pages.first.strokes.first.groupId, isNotNull);
+    next.undo();
+    await tester.pumpAndSettle();
+    expect(next.coreInfo.pages.first.strokes, isEmpty);
   });
+  testGoldens(
+    'capture retains ink and offers a clipped PNG instead of selecting',
+    (tester) async {
+      final editor = await open(tester);
+      final page = editor.coreInfo.pages.first;
+      final box = page.renderBox!;
+      final center = tester.getCenter(find.byType(Editor));
+      final local = box.globalToLocal(center);
+      final ink = mark(page, [local, local + const Offset(6, 6)]);
+      page.strokes.add(ink);
+      editor.currentTool = Select.currentSelect;
+      Select.currentSelect.unselect();
+      stows.lassoCapture.value = true;
+      stows.lassoRect.value = true;
+      addTearDown(() {
+        stows.lassoCapture.value = false;
+        stows.lassoRect.value = false;
+      });
+      tester.element(find.byType(Editor)).markNeedsBuild();
+      await tester.pumpAndSettle();
+      final drag = await tester.startGesture(
+        center - const Offset(60, 60),
+        kind: .stylus,
+      );
+      await drag.moveTo(center + const Offset(60, 60));
+      await drag.up();
+      await tester.pumpAndSettle();
+      expect(find.text(t.editor.fwSelection.share), findsOneWidget);
+      expect(Select.currentSelect.doneSelecting, isFalse);
+      expect(page.strokes, [ink]);
+      final bytes = await tester.runAsync(
+        () => selectionImage(
+          editor.coreInfo,
+          0,
+          Path()..addOval(Rect.fromCircle(center: local, radius: 24)),
+        ),
+      );
+      expect(bytes!.take(4), [137, 80, 78, 71]);
+    },
+  );
 }

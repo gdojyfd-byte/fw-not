@@ -559,6 +559,7 @@ class EditorState extends State<Editor> {
 
   var isHovering = true;
   HoldLine? _holdLine;
+  Timer? _pasteTimer;
   Timer? _selectionTimer;
   int? _selectionPointer;
   late Offset _selectionStart;
@@ -798,6 +799,8 @@ class EditorState extends State<Editor> {
   }
 
   void _stopSelectionTimer() {
+    _pasteTimer?.cancel();
+    _pasteTimer = null;
     if (_selectionTimer != null) _effect?.release();
     _missTimer?.cancel();
     _missTimer = null;
@@ -1432,7 +1435,7 @@ class EditorState extends State<Editor> {
       }
       _effect?.clear();
     }
-    if (_selectionTimer == null) history.canRedo = false;
+    if (_selectionTimer == null && _pasteTimer == null) history.canRedo = false;
     _holdLine?.cancel();
     _holdLine = null;
 
@@ -2496,6 +2499,8 @@ class EditorState extends State<Editor> {
               final duplicatedImages = images.map((image) {
                 return image.copy()
                   ..id = coreInfo.nextImageId++
+                  ..groupId = _freshGroup(groups, image.groupId)
+                  ..newImage = false
                   ..dstRect = image.dstRect.shift(duplicationFeedbackOffset);
               }).toList();
 

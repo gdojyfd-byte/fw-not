@@ -91,9 +91,7 @@ class _SelectionBarState extends State<SelectionBar> {
     );
     final points =
         s.images.isEmpty && s.strokes.singleOrNull?.editableGeometry != null;
-    final group = s.strokes.firstOrNull?.groupId;
-    final grouped =
-        group != null && s.strokes.every((item) => item.groupId == group);
+    final grouped = s.commonGroup != null;
     Widget hint(String message) => Padding(
       padding: const EdgeInsets.all(8),
       child: Text(
@@ -120,7 +118,7 @@ class _SelectionBarState extends State<SelectionBar> {
           ),
           icon(b.duplicate, .copy, editable ? widget.duplicateSelection : null),
           icon(b.delete, .trash, editable ? widget.deleteSelection : null),
-          icon(l.more, .more, () => open('more')),
+          icon(l.more, .more, editable ? () => open('more') : null),
           if (widget.editPoints != null)
             icon(b.editPoints, .pencil, editable ? widget.editPoints : null),
         ],
@@ -158,7 +156,7 @@ class _SelectionBarState extends State<SelectionBar> {
             row(
               grouped ? l.ungroup : l.group,
               .group,
-              enabled: s.strokes.length > 1 && s.images.isEmpty,
+              enabled: grouped || s.strokes.length + s.images.length > 1,
             ),
             row(l.share, .share),
             if (points) row(b.editPoints, .points),

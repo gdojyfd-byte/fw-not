@@ -52,12 +52,22 @@ class CanvasPainter extends CustomPainter {
     final canvasRect = Offset.zero & size;
 
     if (strokes.any((s) => s.layer != null)) {
-      for (final s in strokes) {
-        if (s.toolId == .highlighter) {
-          _drawHighlighterStrokes(canvas, canvasRect, [s]);
-        } else {
-          _drawNonHighlighterStrokes(canvas, [s]);
+      // Keep adjacent highlighters in a shared blend layer after reordering.
+      var start = 0;
+      while (start < strokes.length) {
+        final marker = strokes[start].toolId == .highlighter;
+        var end = start + 1;
+        while (end < strokes.length &&
+            (strokes[end].toolId == .highlighter) == marker) {
+          end++;
         }
+        final run = strokes.getRange(start, end);
+        if (marker) {
+          _drawHighlighterStrokes(canvas, canvasRect, run);
+        } else {
+          _drawNonHighlighterStrokes(canvas, run);
+        }
+        start = end;
       }
     } else {
       _drawHighlighterStrokes(canvas, canvasRect, strokes);
@@ -95,7 +105,7 @@ class CanvasPainter extends CustomPainter {
   void _drawHighlighterStrokes(
     Canvas canvas,
     Rect canvasRect,
-    List<Stroke> strokes,
+    Iterable<Stroke> strokes,
   ) {
     final layerPaint = Paint()
       ..blendMode = invert ? BlendMode.lighten : BlendMode.darken
@@ -123,7 +133,7 @@ class CanvasPainter extends CustomPainter {
     if (needToRestoreCanvasLayer) canvas.restore();
   }
 
-  void _drawNonHighlighterStrokes(Canvas canvas, List<Stroke> strokes) {
+  void _drawNonHighlighterStrokes(Canvas canvas, Iterable<Stroke> strokes) {
     late final paint = Paint();
 
     for (final stroke in strokes) {
