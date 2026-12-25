@@ -461,6 +461,7 @@ class _Translations$settings$prefLabels$tr extends Translations$settings$prefLab
 	@override String get holdToStraighten => 'Basılı tutunca düzelt';
 	@override String get holdShapes => 'Basılı tutunca şekilleri düzelt';
 	@override String get circleSelect => 'Çemberle seç';
+	@override String get lassoHints => 'Algılama ipucu';
 	@override String get circleErase => 'Çemberi çizerek sil';
 	@override String get editShapes => 'Basılı tutunca şekilleri düzenle';
 	@override String get autoStraightenLines => 'Çizgileri otomatik düzleştir';
@@ -790,6 +791,13 @@ class _Translations$editor$selectionBar$tr extends Translations$editor$selection
 
 	// Translations
 	@override String get editPoints => 'Noktaları düzenle';
+	@override String get lassoOpen => 'Çember kapanmadı';
+	@override String get lassoSmall => 'Çember çok küçük';
+	@override String get lassoMoved => 'Kalem oynadı';
+	@override String get lassoEmpty => 'İçerik yok';
+	@override String get lassoCurved => 'Çizgi fazla eğri';
+	@override String get lassoShort => 'Çizgi taşmadı';
+	@override String get lassoLate => '8 saniye geçti';
 	@override String get erased => 'İçerik silindi';
 	@override String get delete => 'Sil';
 	@override String get duplicate => 'Çoğalt';

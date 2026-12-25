@@ -75,13 +75,13 @@ void main() {
     () {
       final page = EditorPage();
       for (final scale in [.5, 1.0, 4.0]) {
-        final points = oval(Offset.zero, 32 / scale);
+        final points = oval(Offset.zero, 24 / scale);
         final ring = PlanetLoop.detect(
           mark(page, points, tool: .ballpointPen),
           scale,
         )!;
         expect(
-          PlanetLoop.detect(mark(page, oval(Offset.zero, 31 / scale)), scale),
+          PlanetLoop.detect(mark(page, oval(Offset.zero, 23 / scale)), scale),
           isNull,
         );
         expect(
@@ -110,8 +110,8 @@ void main() {
         expect(
           ring.cuts(
             segment(
-              const Offset(-62, 32) / scale,
-              const Offset(62, 32) / scale,
+              const Offset(-62, 24) / scale,
+              const Offset(62, 24) / scale,
             ),
             scale,
           ),
@@ -266,6 +266,137 @@ void main() {
       },
     );
   }
+  test(
+    'fallback only when 70 percent finds nothing, and center must be inside',
+    () {
+      final page = EditorPage();
+      final loop = PlanetLoop.detect(mark(page, oval(Offset.zero, 80)), 1)!;
+
+      final center = mark(page, segment(Offset.zero, const Offset(32, 0)));
+      var triedFallback = false, triedOutside = false;
+      // Move the same outline through the boundary. Perfect Freehand's
+      // polygon samples are not uniformly distributed along its perimeter.
+      for (final step in [const Offset(0, 1), const Offset(-1, 0)]) {
+        final edge = mark(page, oval(Offset.zero, 55));
+        page.strokes.add(edge);
+        for (var i = 0; i < 165; i++) {
+          edge.shift(step);
+          final part = Select.polygonPercentInside(
+            loop.path,
+            edge.lowQualityPolygon,
+          );
+          if (part < .5 || part > .7) continue;
+          if (loop.path.contains(edge.lowQualityPath.getBounds().center)) {
+            triedFallback = true;
+            expect(loop.contents(page)!.strokes, [edge]);
+            page.strokes.add(center);
+            expect(loop.contents(page)!.strokes, [center]);
+            page.strokes.remove(center);
+          } else {
+            triedOutside = true;
+            expect(loop.contents(page), isNull);
+          }
+        }
+        page.strokes.remove(edge);
+      }
+      expect(triedFallback, isTrue);
+      expect(triedOutside, isTrue);
+    },
+  );
+  testGoldens('hints, incidental dot, palm, 8s window and undo', (
+    tester,
+  ) async {
+    final editor = await open(tester);
+    final page = editor.coreInfo.pages.first;
+    final box = page.renderBox!;
+    final center = tester.getCenter(find.byType(Editor));
+    final circle = oval(center, 72);
+    final slash = segment(
+      center - const Offset(120, 0),
+      center + const Offset(120, 0),
+    );
+    Future<void> draw(List<Offset> points, {bool palm = false}) async {
+      final g = await tester.startGesture(
+        points.first,
+        kind: PointerDeviceKind.stylus,
+      );
+      for (var i = 1; i < points.length; i++) {
+        await g.moveTo(points[i]);
+        if (palm && i == 5) {
+          final hand = await tester.startGesture(
+            center + const Offset(65, 80),
+            kind: PointerDeviceKind.touch,
+          );
+          await hand.moveBy(const Offset(-12, 10));
+          await hand.up();
+        }
+      }
+      await tester.pump();
+      await g.up();
+      await tester.pump();
+    }
+
+    expect(stows.lassoHints.value, isFalse);
+    final hints = t.editor.selectionBar;
+    await draw(circle);
+    expect(find.text(hints.lassoEmpty), findsNothing);
+    editor.undo();
+    await tester.pump();
+    stows.lassoHints.value = true;
+    addTearDown(() {
+      stows.lassoHints.value = false;
+    });
+    await draw(circle.take(69).toList());
+    expect(find.text(hints.lassoOpen), findsOneWidget);
+    editor.undo();
+    await tester.pump();
+    await draw(circle);
+    expect(find.text(hints.lassoEmpty), findsOneWidget);
+    await draw([center]);
+    await draw(slash);
+    expect(page.strokes, hasLength(3));
+    expect(find.text(hints.lassoEmpty), findsOneWidget);
+    for (var i = 0; i < 3; i++) editor.undo();
+    await tester.pump();
+    final inner = mark(
+      page,
+      segment(
+        center,
+        center + const Offset(15, 12),
+      ).map(box.globalToLocal).toList(),
+    );
+    page.insertStroke(inner);
+    await draw(circle);
+    await draw(segment(slash.first, center));
+    expect(find.text(hints.lassoShort), findsOneWidget);
+    editor.undo();
+    editor.undo();
+    await tester.pump();
+    await draw(circle);
+    await tester.pump(const Duration(seconds: 6));
+    await draw([center]);
+    final dot = page.strokes.last;
+    await draw(slash, palm: true);
+    expect(page.strokes, [dot]);
+    expect(find.text(t.editor.toolbar.undo), findsOneWidget);
+    editor.undo();
+    await tester.pump();
+    expect(page.strokes, hasLength(4));
+    expect(page.strokes, containsAll([dot, inner]));
+    editor.undo();
+    editor.undo();
+    editor.undo();
+    await tester.pump();
+    await draw(circle);
+    await tester.pump(const Duration(seconds: 7));
+    await draw([center]);
+    await tester.pump(const Duration(milliseconds: 1100));
+    await draw(slash);
+    expect(page.strokes, hasLength(4));
+    expect(find.text(hints.lassoLate), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.text(hints.lassoLate), findsNothing);
+  });
   testGoldens('hold orbit, restore pen, undo and edit points', (tester) async {
     final editor = await open(tester);
     final page = editor.coreInfo.pages.first;
@@ -288,10 +419,15 @@ void main() {
       center + const Offset(76, 0),
       kind: PointerDeviceKind.stylus,
     );
+    stows.lassoHints.value = true;
+    addTearDown(() {
+      stows.lassoHints.value = false;
+    });
     final early = await press();
     await tester.pump(const Duration(milliseconds: 250));
-    await early.moveBy(const Offset(0, 6));
+    await early.moveBy(const Offset(0, 11));
     await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text(t.editor.selectionBar.lassoMoved), findsOneWidget);
     await early.up();
     await tester.pumpAndSettle();
     expect(editor.currentTool, pen);
@@ -300,6 +436,7 @@ void main() {
     await tester.pumpAndSettle();
     Future<void> select() async {
       final g = await press();
+      await g.moveBy(const Offset(0, 10));
       await tester.pump(const Duration(milliseconds: 499));
       expect(editor.currentTool, pen);
       await tester.pump(const Duration(milliseconds: 1));
@@ -352,12 +489,12 @@ void main() {
       page.redrawStrokes();
       await tester.pump();
       final pen = editor.currentTool;
-      Future<void> hold() async {
+      Future<void> hold({bool touch = false}) async {
         final g = await tester.startGesture(
-          points.first,
-          kind: PointerDeviceKind.stylus,
+          points.first + const Offset(15, 0),
+          kind: touch ? PointerDeviceKind.touch : PointerDeviceKind.stylus,
         );
-        await g.moveBy(const Offset(0, 4));
+        await g.moveBy(Offset(0, touch ? 14 : 4));
         await tester.pump(const Duration(milliseconds: 510));
         await g.up();
         await tester.pumpAndSettle();
@@ -373,7 +510,12 @@ void main() {
       editor.undo();
       await tester.pumpAndSettle();
       stows.circleSelect.value = true;
-      await hold();
+      final finger = stows.editorFingerDrawing.value;
+      addTearDown(() {
+        stows.editorFingerDrawing.value = finger;
+      });
+      stows.editorFingerDrawing.value = true;
+      await hold(touch: true);
       expect(find.byTooltip(t.editor.selectionBar.editPoints), findsNothing);
       expect(page.strokes, [inner]);
       final start = inner.firstPosition;
@@ -437,13 +579,14 @@ void main() {
     stows.circleErase.value = true;
     await draw(circle);
     expect(page.strokes, hasLength(2));
-    await tester.pump(const Duration(seconds: 5, milliseconds: 10));
+    await tester.pump(const Duration(seconds: 8, milliseconds: 10));
     await draw(slash);
     expect(page.strokes, hasLength(3));
     editor.undo();
     editor.undo();
     await tester.pump();
     await draw(circle);
+    await tester.pump(const Duration(milliseconds: 7900));
     await draw(slash);
     expect(page.strokes, isEmpty);
     final action = find.text(t.editor.toolbar.undo);

@@ -368,7 +368,11 @@ class EditorState extends State<Editor> {
 
     _stopSelectionTimer();
     _shape = null;
-    _disarm();
+    _hint = null;
+    if (historic is! HistoricAdd ||
+        !_incidentalDots.remove(historic.strokes.singleOrNull)) {
+      _disarm();
+    }
     _hideUndo();
     _effect?.clear();
     if (historic is! HistoricMove) _leaveOrbit();
@@ -551,6 +555,34 @@ class EditorState extends State<Editor> {
   GlobalKey<PlanetLayerState>? _effectKey;
   PlanetLayerState? get _effect => _effectKey?.currentState;
   PlanetLoop? _armed;
+  PlanetHold? _planetHold;
+  final _incidentalDots = <Stroke>{};
+  LassoIssue? _hint;
+  Timer? _hintTimer;
+  Timer? _missTimer;
+
+  void _showHint(LassoIssue issue) {
+    if (!stows.lassoHints.value || !mounted || _erased != null) return;
+    _hintTimer?.cancel();
+    setState(() => _hint = issue);
+    _hintTimer = Timer(const Duration(seconds: 2), () {
+      if (mounted) setState(() => _hint = null);
+    });
+  }
+
+  String _hintText(LassoIssue issue) {
+    final labels = t.editor.selectionBar;
+    return switch (issue) {
+      .open => labels.lassoOpen,
+      .small => labels.lassoSmall,
+      .moved => labels.lassoMoved,
+      .empty => labels.lassoEmpty,
+      .curved => labels.lassoCurved,
+      .short => labels.lassoShort,
+      .late => labels.lassoLate,
+    };
+  }
+
   Timer? _window;
   Pen? _returnPen;
   PlanetLoop? _selectedLoop;
@@ -559,6 +591,7 @@ class EditorState extends State<Editor> {
 
   void _disarm() {
     _window?.cancel();
+    _incidentalDots.clear();
     _armed = null;
   }
 
@@ -578,6 +611,7 @@ class EditorState extends State<Editor> {
     double scale,
   ) {
     _disarm();
+    _hint = null;
     _returnPen = currentTool as Pen;
     _selectedLoop = loop;
     final select = Select.currentSelect;
@@ -651,38 +685,81 @@ class EditorState extends State<Editor> {
   }
 
   void _recordPenStroke(EditorPage page, Stroke stroke, List<Offset>? raw) {
-    final loop = _armed;
-    _disarm();
     final box = page.renderBox;
-    final enabled =
-        stows.circleErase.value &&
-        PlanetLoop.pen(stroke.toolId) &&
-        box != null &&
-        box.attached;
-    final scale = enabled ? box.getTransformTo(null).approxScale : 1.0;
+    final pen = PlanetLoop.pen(stroke.toolId) && box != null && box.attached;
+    final scale = pen ? box.getTransformTo(null).approxScale : 1.0;
+    final enabled = pen && stows.circleErase.value;
+    final loop = _armed;
     final last = history.canUndo ? history.peekUndo() : null;
-    final canErase =
+    final previous = last is HistoricAdd ? last.strokes.singleOrNull : null;
+    final pending =
         enabled &&
         loop != null &&
-        last is HistoricAdd &&
-        last.strokes.singleOrNull == loop.stroke &&
-        page.strokes.contains(loop.stroke) &&
-        (stroke.geometry == null || stroke.geometry!.kind == .line) &&
-        loop.cuts(
+        (previous == loop.stroke || _incidentalDots.contains(previous)) &&
+        page.strokes.contains(loop.stroke);
+    history.recordChange(HistoricAdd(strokes: [stroke], images: []));
+    if (pending &&
+        stroke.sampleBounds.longestSide * scale <= PlanetLoop.dotSize) {
+      // Save the dot as normal ink. It must neither arm an empty circle nor
+      // extend the time window, and it is not part of the pending deletion.
+      _incidentalDots.add(stroke);
+      page.insertStroke(stroke);
+      return;
+    }
+    SelectResult? inside;
+    LassoIssue? issue;
+    if (pending) {
+      if (_window?.isActive != true) {
+        issue = LassoIssue.late;
+      } else if (loop.path.getBounds().shortestSide * scale <
+          PlanetLoop.minimum) {
+        issue = LassoIssue.small;
+      } else if (stroke.geometry != null && stroke.geometry!.kind != .line) {
+        issue = LassoIssue.curved;
+      } else {
+        issue = loop.cutIssue(
           stroke.geometry != null ? stroke.positions : raw ?? stroke.positions,
           scale,
-        ) &&
-        loop.path.getBounds().shortestSide * scale >= PlanetLoop.minimum;
-    final inside = canErase ? loop.contents(page) : null;
-    history.recordChange(HistoricAdd(strokes: [stroke], images: []));
+        );
+      }
+      if (issue == null) {
+        inside = loop.contents(page, ignore: _incidentalDots);
+        if (inside == null) issue = LassoIssue.empty;
+      }
+    }
+    _disarm();
     if (inside == null) {
       page.insertStroke(stroke);
-      if (enabled) {
-        _armed = PlanetLoop.detect(stroke, scale);
-        if (_armed != null) _window = Timer(PlanetLoop.window, _disarm);
+      if (!enabled &&
+          !(pen && stows.circleSelect.value && stows.lassoHints.value))
+        return;
+      final next = PlanetLoop.detect(stroke, scale);
+      if (next != null) {
+        _hint = null;
+        if (enabled) {
+          _armed = next;
+          _window = Timer(PlanetLoop.window, () {
+            // With diagnostics on, retain the expired boundary only to
+            // explain a late attempt. An inactive timer can never erase.
+            if (!stows.lassoHints.value) _disarm();
+          });
+        }
+        if (stows.lassoHints.value && next.contents(page) == null)
+          _showHint(.empty);
+      } else if (issue != null) {
+        _showHint(issue);
+      } else if (stows.lassoHints.value &&
+          stroke.sampleBounds.shortestSide * scale >= PlanetLoop.minimum * .6 &&
+          !Stroke.followsLine(stroke.positions, PlanetLoop.lineError)) {
+        _showHint(
+          stroke.sampleBounds.shortestSide * scale < PlanetLoop.minimum
+              ? .small
+              : .open,
+        );
       }
       return;
     }
+    _hint = null;
     final deleted = HistoricDelete(
       strokes: [...inside.strokes, loop!.stroke, stroke],
       images: inside.images,
@@ -704,10 +781,19 @@ class EditorState extends State<Editor> {
 
   void _stopSelectionTimer() {
     if (_selectionTimer != null) _effect?.release();
+    _missTimer?.cancel();
+    _missTimer = null;
     _selectionTimer?.cancel();
     _selectionTimer = null;
     _selectionPointer = null;
+    _planetHold = null;
   }
+
+  SelectResult? _selectedContents(PlanetLoop loop, EditorPage page) =>
+      loop.contents(
+        page,
+        ignore: loop.stroke == _armed?.stroke ? _incidentalDots : const {},
+      );
 
   void _checkShape(PointerDownEvent event) {
     if (_selectionPointer != null) {
@@ -744,45 +830,65 @@ class EditorState extends State<Editor> {
     final page = coreInfo.pages[index];
     final box = page.renderBox!;
     final local = box.globalToLocal(event.position);
-    final tolerance =
-        (box.globalToLocal(
-                  event.position + const Offset(HoldConfig.hitRadius, 0),
-                ) -
-                local)
-            .distance;
     final scale = box.getTransformTo(null).approxScale;
+    final tolerance = HoldConfig.hitRadius / scale;
+    final orbitTolerance = PlanetLoop.hitRadius / scale;
     PlanetLoop? orbit;
+    LassoIssue? miss;
     Stroke? target;
     for (final stroke in page.strokes.reversed) {
       if (!PlanetLoop.pen(stroke.toolId) && stroke.editableGeometry == null)
         continue;
-      if (!stroke.hitsInk(local, tolerance)) continue;
+      if (!stroke.hitsInk(local, orbitTolerance)) continue;
       if (stows.circleSelect.value) {
         final loop = PlanetLoop.detect(stroke, scale);
-        if (loop != null && loop.contents(page) != null) {
+        if (loop != null && _selectedContents(loop, page) != null) {
           orbit = loop;
           target = stroke;
           break;
         }
+        if (stows.lassoHints.value &&
+            PlanetLoop.pen(stroke.toolId) &&
+            stroke.sampleBounds.shortestSide * scale >=
+                PlanetLoop.minimum * .6) {
+          miss ??= loop != null
+              ? LassoIssue.empty
+              : stroke.sampleBounds.shortestSide * scale < PlanetLoop.minimum
+              ? LassoIssue.small
+              : LassoIssue.open;
+        }
       }
-      if (stows.editShapes.value && stroke.editableGeometry != null) {
+      if (stows.editShapes.value &&
+          stroke.editableGeometry != null &&
+          stroke.hitsInk(local, tolerance)) {
         target = stroke;
         break;
       }
     }
     final hit = target;
-    if (hit == null) return;
+    if (hit == null && miss == null) return;
     if (orbit != null) {
+      _planetHold = PlanetHold(event.position, touch: event.kind == .touch);
       _effectKey = _planetLayers[page];
       _effect?.hold(orbit, scale);
     }
     _selectionStart = event.position;
     _selectionPointer = event.pointer;
     _selectionStylus = event.kind == .stylus || event.kind == .invertedStylus;
+    if (hit == null) {
+      // A diagnostic must never hide the live stroke or consume a hold.
+      _planetHold = PlanetHold(event.position, touch: event.kind == .touch);
+      _missTimer = Timer(HoldConfig.selectionDelay, () {
+        _stopSelectionTimer();
+        _showHint(miss!);
+      });
+      return;
+    }
     _selectionTimer = Timer(HoldConfig.selectionDelay, () {
       _selectionTimer = null;
       _selectionPointer = null;
-      final inside = orbit?.contents(page);
+      _planetHold = null;
+      final inside = orbit == null ? null : _selectedContents(orbit, page);
       if (!mounted ||
           !box.attached ||
           !page.strokes.contains(hit) ||
@@ -807,9 +913,13 @@ class EditorState extends State<Editor> {
 
   void _selectionMotion(PointerEvent event) {
     if (event.pointer != _selectionPointer) return;
-    if (event is PointerMoveEvent &&
-        (event.position - _selectionStart).distance <= HoldConfig.jitter)
-      return;
+    if (event is PointerMoveEvent) {
+      final moved =
+          _planetHold?.moved(event.position) ??
+          ((event.position - _selectionStart).distance > HoldConfig.jitter);
+      if (!moved) return;
+      if (_planetHold != null && _missTimer == null) _showHint(.moved);
+    }
     _stopSelectionTimer();
     // The pen has kept the original samples. Reveal them on this frame.
     if (event is PointerMoveEvent && Pen.currentStroke != null) {
@@ -948,6 +1058,28 @@ class EditorState extends State<Editor> {
             child: canvas,
           ),
         ),
+        if (_hint != null && _erased == null)
+          Positioned(
+            bottom: 16,
+            left: 0,
+            right: 0,
+            child: IgnorePointer(
+              child: Center(
+                child: Material(
+                  elevation: 4,
+                  color: ColorScheme.of(context).surfaceContainerHigh,
+                  borderRadius: BorderRadius.circular(26),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 10,
+                    ),
+                    child: Text(_hintText(_hint!)),
+                  ),
+                ),
+              ),
+            ),
+          ),
         if (_erased != null)
           Positioned(
             bottom: 16,
@@ -1993,7 +2125,10 @@ class EditorState extends State<Editor> {
         onDrawUpdate: onDrawUpdate,
         onDrawEnd: onDrawEnd,
         onDrawInterrupted: () {
-          if (Pen.currentStroke != null) _disarm();
+          // CanvasGestureDetector filters palms while a stylus is active.
+          // An interrupted slash must never commit a partial deletion.
+          if (Pen.currentStroke != null && currentPointerKind != .touch)
+            _disarm();
           _holdLine?.cancel();
         },
         onHovering: onHovering,
@@ -2631,6 +2766,7 @@ class EditorState extends State<Editor> {
     _holdLine?.cancel();
     _stopSelectionTimer();
     _hideUndo();
+    _hintTimer?.cancel();
     _disarm();
     if (_returnPen != null) Select.currentSelect.unselect();
     unawaited(_cleanUpAsync());

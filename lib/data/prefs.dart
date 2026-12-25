@@ -174,6 +174,11 @@ class Stows {
     true,
     volatile: !_isOnMainIsolate,
   );
+  final lassoHints = PlainStow(
+    'lassoHints',
+    false,
+    volatile: !_isOnMainIsolate,
+  );
   final circleErase = PlainStow(
     'circleErase',
     true,

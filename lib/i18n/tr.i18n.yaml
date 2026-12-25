@@ -127,6 +127,7 @@ settings:
     holdToStraighten: Basılı tutunca düzelt
     holdShapes: Basılı tutunca şekilleri düzelt
     circleSelect: Çemberle seç
+    lassoHints: Algılama ipucu
     circleErase: Çemberi çizerek sil
     editShapes: Basılı tutunca şekilleri düzenle
     autoStraightenLines: Çizgileri otomatik düzleştir
@@ -347,6 +348,13 @@ editor:
     delete: Sil
   selectionBar:
     editPoints: Noktaları düzenle
+    lassoOpen: Çember kapanmadı
+    lassoSmall: Çember çok küçük
+    lassoMoved: Kalem oynadı
+    lassoEmpty: İçerik yok
+    lassoCurved: Çizgi fazla eğri
+    lassoShort: Çizgi taşmadı
+    lassoLate: 8 saniye geçti
     erased: İçerik silindi
     delete: Sil
     duplicate: Çoğalt

@@ -731,6 +731,9 @@ class Translations$settings$prefLabels$en {
 	/// en: 'Circle to select'
 	String get circleSelect => 'Circle to select';
 
+	/// en: 'Recognition hints'
+	String get lassoHints => 'Recognition hints';
+
 	/// en: 'Strike through a circle to erase'
 	String get circleErase => 'Strike through a circle to erase';
 
@@ -1319,6 +1322,27 @@ class Translations$editor$selectionBar$en {
 
 	/// en: 'Edit points'
 	String get editPoints => 'Edit points';
+
+	/// en: 'Circle did not close'
+	String get lassoOpen => 'Circle did not close';
+
+	/// en: 'Circle too small'
+	String get lassoSmall => 'Circle too small';
+
+	/// en: 'Pen moved'
+	String get lassoMoved => 'Pen moved';
+
+	/// en: 'No content'
+	String get lassoEmpty => 'No content';
+
+	/// en: 'Line too curved'
+	String get lassoCurved => 'Line too curved';
+
+	/// en: 'Line did not extend past the circle'
+	String get lassoShort => 'Line did not extend past the circle';
+
+	/// en: '8 seconds elapsed'
+	String get lassoLate => '8 seconds elapsed';
 
 	/// en: 'Content deleted'
 	String get erased => 'Content deleted';
