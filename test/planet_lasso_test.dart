@@ -407,6 +407,71 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     expect(find.text(hints.lassoLate), findsNothing);
   });
+  testGoldens('choose mode, tap to exclude and hold to add adjacent ink', (
+    tester,
+  ) async {
+    final editor = await open(tester);
+    final page = editor.coreInfo.pages.first;
+    final box = page.renderBox!;
+    final center = tester.getCenter(find.byType(Editor));
+    final neighbor = center + const Offset(0, 18);
+    Stroke letter(Offset at) => mark(
+      page,
+      [at, at + const Offset(35, 0)].map(box.globalToLocal).toList(),
+    );
+    final a = letter(center), b = letter(neighbor);
+    page.strokes.addAll([a, b]);
+    await tester.tap(find.byTooltip(t.editor.toolbar.select));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(t.editor.toolbar.lassoInside));
+    expect(stows.lassoTouch.value, isFalse);
+    await tester.tap(find.text(t.editor.toolbar.lassoTouch));
+    await tester.pumpAndSettle();
+    final g = await tester.startGesture(
+      center - const Offset(8, 10),
+      kind: .stylus,
+    );
+    for (final d in [
+      const Offset(15, -10),
+      const Offset(15, 25),
+      const Offset(-8, 25),
+      const Offset(-8, -10),
+    ]) {
+      await g.moveTo(center + d);
+      await tester.pump();
+    }
+    await g.up();
+    await tester.pumpAndSettle();
+    final select = Select.currentSelect;
+    expect(select.selectResult.strokes, [a, b]);
+    final tap = await tester.startGesture(
+      neighbor + const Offset(4, 0),
+      kind: .stylus,
+    );
+    await tap.up();
+    await tester.pumpAndSettle();
+    expect(select.selectResult.strokes, [a]);
+    final hold = await tester.startGesture(
+      neighbor + const Offset(26, 0),
+      kind: .stylus,
+    );
+    await tester.pump(const Duration(milliseconds: 550));
+    await hold.up();
+    await tester.pumpAndSettle();
+    expect(select.selectResult.strokes, [a, b]);
+    expect(page.strokes, [a, b]);
+    for (final at in [neighbor, center]) {
+      final remove = await tester.startGesture(
+        at + const Offset(4, 0),
+        kind: .stylus,
+      );
+      await remove.up();
+      await tester.pumpAndSettle();
+    }
+    expect(select.doneSelecting, isFalse);
+    expect(page.strokes, [a, b]);
+    editor.currentTool = Pen.currentPen;
+  });
   testGoldens('hold orbit, restore pen, undo and edit points', (tester) async {
     final editor = await open(tester);
     final page = editor.coreInfo.pages.first;
@@ -421,7 +486,11 @@ void main() {
     );
     final boundary = mark(page, [])
       ..setGeometry(HoldGeometry(.circle, [local], radii: Offset(r, r)));
-    page.strokes.addAll([inside, boundary]);
+    final partial = mark(page, [
+      local - Offset(r * .9, 0),
+      local - Offset(2 * r, 0),
+    ]);
+    page.strokes.addAll([inside, partial, boundary]);
     page.redrawStrokes();
     await tester.pump();
     final pen = editor.currentTool;
@@ -441,7 +510,7 @@ void main() {
     await early.up();
     await tester.pumpAndSettle();
     expect(editor.currentTool, pen);
-    expect(page.strokes.length, 3);
+    expect(page.strokes.length, 4);
     editor.undo();
     await tester.pumpAndSettle();
     Future<void> select() async {
@@ -453,8 +522,11 @@ void main() {
       await g.up();
       await tester.pumpAndSettle();
       expect(editor.currentTool, isA<Select>());
-      expect(Select.currentSelect.selectResult.strokes, [inside]);
-      expect(page.strokes, [inside]);
+      expect(Select.currentSelect.selectResult.strokes, [
+        inside,
+        if (stows.lassoTouch.value) partial,
+      ]);
+      expect(page.strokes, [inside, partial]);
     }
 
     await select();
@@ -465,10 +537,12 @@ void main() {
     await blank.up();
     await tester.pumpAndSettle();
     expect(editor.currentTool, pen);
-    expect(page.strokes, [inside]);
+    expect(page.strokes, [inside, partial]);
     editor.undo();
     await tester.pumpAndSettle();
     expect(page.strokes, contains(boundary));
+    stows.lassoTouch.value = false;
+    addTearDown(() => stows.lassoTouch.value = true);
     await select();
     await tester.tap(find.byTooltip(t.editor.selectionBar.editPoints));
     await tester.pumpAndSettle();

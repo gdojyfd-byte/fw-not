@@ -49,6 +49,7 @@ import 'package:saber/data/tools/highlighter.dart';
 import 'package:saber/data/tools/hold_line.dart';
 import 'package:saber/data/tools/hold_shape_config.dart';
 import 'package:saber/data/tools/laser_pointer.dart';
+import 'package:saber/data/tools/lasso_adjustment.dart';
 import 'package:saber/data/tools/pen.dart';
 import 'package:saber/data/tools/pencil.dart';
 import 'package:saber/data/tools/planet_lasso.dart';
@@ -162,6 +163,7 @@ class EditorState extends State<Editor> {
   }();
   Tool get currentTool => _currentTool;
   set currentTool(Tool tool) {
+    _finishAdjustment();
     _leaveOrbit();
     _disarm();
     _holdLine?.cancel();
@@ -747,7 +749,7 @@ class EditorState extends State<Editor> {
             if (!stows.lassoHints.value) _disarm();
           });
         }
-        if (stows.lassoHints.value && next.contents(page) == null)
+        if (stows.lassoHints.value && _selectedContents(next, page) == null)
           _showHint(.empty);
       } else if (issue != null) {
         _showHint(issue);
@@ -799,7 +801,57 @@ class EditorState extends State<Editor> {
         ignore: loop.stroke == _armed?.stroke ? _incidentalDots : const {},
       );
 
+  LassoAdjustment? _adjust;
+  ScaleStartDetails? _deferredDrag;
+
+  void _finishAdjustment({bool tap = false}) {
+    _adjust?.finish(tap: tap);
+    _adjust = null;
+    _deferredDrag = null;
+  }
+
+  bool _adjustInk(PointerDownEvent event) {
+    final select = Select.currentSelect;
+    if (currentTool != select ||
+        !select.doneSelecting ||
+        !stows.lassoTouch.value ||
+        coreInfo.readOnly)
+      return false;
+    if (_adjust != null) {
+      if (_adjust!.down.kind != .stylus) _finishAdjustment();
+      return true;
+    }
+    final result = select.selectResult;
+    final index = onWhichPageIsFocalPoint(event.position);
+    if (index == null || result.pageIndex != index) return false;
+    final page = coreInfo.pages[index];
+    final box = page.renderBox!;
+    final target = LassoAdjustment.hit(
+      page,
+      box.globalToLocal(event.position),
+      4 / box.getTransformTo(null).approxScale,
+    );
+    if (target == null) return false;
+    _adjust = LassoAdjustment(
+      event,
+      page,
+      result,
+      target,
+      result.strokes.contains(target),
+      () {
+        setState(() {
+          if (result.isEmpty) {
+            select.unselect();
+            _leaveOrbit();
+          }
+        });
+      },
+    );
+    return true;
+  }
+
   void _checkShape(PointerDownEvent event) {
+    if (_adjustInk(event)) return;
     if (_selectionPointer != null) {
       if (!_selectionStylus) _stopSelectionTimer();
       return;
@@ -918,6 +970,21 @@ class EditorState extends State<Editor> {
   }
 
   void _selectionMotion(PointerEvent event) {
+    final adjust = _adjust;
+    if (adjust != null && event.pointer == adjust.down.pointer) {
+      if (event is PointerMoveEvent) {
+        if (!adjust.applied &&
+            (event.position - adjust.down.position).distance >= 8) {
+          final start = _deferredDrag;
+          _finishAdjustment();
+          if (start != null) onDrawStart(start);
+        }
+      } else {
+        if (_deferredDrag != null) _consumedHold = true;
+        _finishAdjustment(tap: event is PointerUpEvent);
+      }
+      return;
+    }
     if (event.pointer != _selectionPointer) return;
     if (event is PointerMoveEvent) {
       final moved =
@@ -1190,6 +1257,11 @@ class EditorState extends State<Editor> {
   static const changePageThreshold = 50.0;
 
   void onDrawStart(ScaleStartDetails details) {
+    if (_adjust != null) {
+      _deferredDrag = details;
+      moveOffset = Offset.zero;
+      return;
+    }
     final page = coreInfo.pages[dragPageIndex!];
     final position = page.renderBox!.globalToLocal(details.focalPoint);
     if (_returnPen != null) {
@@ -1266,7 +1338,7 @@ class EditorState extends State<Editor> {
   }
 
   void onDrawUpdate(ScaleUpdateDetails details) {
-    if (_consumedHold) return;
+    if (_consumedHold || _adjust != null) return;
     if (dragPageIndex == null) {
       return;
     }
@@ -1441,6 +1513,10 @@ class EditorState extends State<Editor> {
     final hold = _holdLine;
     hold?.cancel();
     _holdLine = null;
+    if (_deferredDrag != null) {
+      _deferredDrag = null;
+      return;
+    }
     if (_consumedHold) {
       _consumedHold = false;
       lastSeenPointerCount = 0;
@@ -1487,7 +1563,7 @@ class EditorState extends State<Editor> {
         if (erased.isEmpty) return;
         history.recordChange(HistoricDelete(strokes: erased, images: []));
       } else if (currentTool is Select) {
-        if (moveOffset == .zero) return;
+        if (moveOffset == .zero && Select.currentSelect.doneSelecting) return;
         final select = currentTool as Select;
         if (select.doneSelecting) {
           history.recordChange(
@@ -2742,6 +2818,7 @@ class EditorState extends State<Editor> {
   @override
   void dispose() {
     _holdLine?.cancel();
+    _finishAdjustment();
     _stopSelectionTimer();
     _hideUndo();
     _hintTimer?.cancel();

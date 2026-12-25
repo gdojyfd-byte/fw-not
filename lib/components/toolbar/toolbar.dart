@@ -242,7 +242,10 @@ class _ToolbarState extends State<Toolbar> {
           selected: widget.currentTool is Select,
           enabled: editable,
           onPressed: () {
-            toolOptionsType.value = .hide;
+            setState(() {
+              showColorOptions = showExportOptions = false;
+              toolOptionsType.value = .hide;
+            });
             widget.setTool(Select.currentSelect);
           },
           child: const DockGlyph(.lasso),
