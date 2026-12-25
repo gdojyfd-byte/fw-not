@@ -229,6 +229,7 @@ class _Translations$editor$tr extends Translations$editor$en {
 	@override late final _Translations$editor$penOptions$tr penOptions = _Translations$editor$penOptions$tr._(_root);
 	@override late final _Translations$editor$colors$tr colors = _Translations$editor$colors$tr._(_root);
 	@override late final _Translations$editor$imageOptions$tr imageOptions = _Translations$editor$imageOptions$tr._(_root);
+	@override late final _Translations$editor$fwSelection$tr fwSelection = _Translations$editor$fwSelection$tr._(_root);
 	@override late final _Translations$editor$selectionBar$tr selectionBar = _Translations$editor$selectionBar$tr._(_root);
 	@override late final _Translations$editor$menu$tr menu = _Translations$editor$menu$tr._(_root);
 	@override late final _Translations$editor$photoPdfError$tr photoPdfError = _Translations$editor$photoPdfError$tr._(_root);
@@ -795,6 +796,50 @@ class _Translations$editor$imageOptions$tr extends Translations$editor$imageOpti
 	@override String get setAsBackground => 'Arkaplan olarak ayarla';
 	@override String get removeAsBackground => 'Arkaplanı kaldır';
 	@override String get delete => 'Sil';
+}
+
+// Path: editor.fwSelection
+class _Translations$editor$fwSelection$tr extends Translations$editor$fwSelection$en {
+	_Translations$editor$fwSelection$tr._(TranslationsTr root) : this._root = root, super.internal(root);
+
+	final TranslationsTr _root; // ignore: unused_field
+
+	// Translations
+	@override String get lasso => 'Kement';
+	@override String get form => 'Biçim';
+	@override String get free => 'Serbest';
+	@override String get rect => 'Dikdörtgen';
+	@override String get rule => 'Neyi alsın';
+	@override String get include => 'Kilitlileri de seç';
+	@override String get capture => 'Ekran görüntüsü al';
+	@override String get types => 'Şunları seç';
+	@override String get pens => 'Dolma ve tükenmez';
+	@override String get pencil => 'Kurşun';
+	@override String get marker => 'Fosforlu';
+	@override String get shape => 'Şekil';
+	@override String get photo => 'Resim';
+	@override String get color => 'Renk';
+	@override String get width => 'Kalınlık';
+	@override String get angle => 'Açı';
+	@override String get correct => 'Şekle düzelt';
+	@override String get more => 'Diğer';
+	@override String get flipX => 'Yatay çevir';
+	@override String get flipY => 'Dikey çevir';
+	@override String get front => 'En öne al';
+	@override String get back => 'En arkaya al';
+	@override String get ratio => 'En-boy oranını koru';
+	@override String get copy => 'Kopyala';
+	@override String get cut => 'Kes';
+	@override String get lock => 'Kilitle';
+	@override String get unlock => 'Kilidi aç';
+	@override String get group => 'Grupla';
+	@override String get ungroup => 'Grubu çöz';
+	@override String get share => 'Görüntü olarak paylaş';
+	@override String get blocked => 'Kayıt biçimi resimlerde döndürme ve çevirmeyi, eski dikdörtgenlerde döndürmeyi desteklemiyor.';
+	@override String get locked => 'Kilitli öğeler yalnızca kopyalanabilir veya açılabilir.';
+	@override String get failed => 'İşlem tamamlanamadı';
+	@override String get copied => 'Kopyalandı';
+	@override String get noShape => 'Şekil tanınamadı';
 }
 
 // Path: editor.selectionBar

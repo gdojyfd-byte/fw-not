@@ -132,6 +132,7 @@ class PlanetLoop {
     Set<Stroke> ignore = const {},
     bool touch = false,
     bool erase = false,
+    LassoFilter filter = const LassoFilter(),
   }) {
     final ink = page.strokes.where((s) => s != stroke && !ignore.contains(s));
     final result = Select.inside(
@@ -143,6 +144,7 @@ class PlanetLoop {
       ),
       touch: !erase && touch,
       expandGroups: !erase,
+      filter: erase ? const LassoFilter() : filter,
     );
     return result.isEmpty ? null : result;
   }

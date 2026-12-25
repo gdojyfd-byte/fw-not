@@ -359,6 +359,42 @@ editor:
     setAsBackground: Set as background
     removeAsBackground: Remove as background
     delete: Delete
+  fwSelection:
+    lasso: Lasso
+    form: Shape
+    free: Freehand
+    rect: Rectangle
+    rule: Selection rule
+    include: Include locked items
+    capture: Capture screenshot
+    types: Select these
+    pens: Fountain and ballpoint
+    pencil: Pencil
+    marker: Highlighter
+    shape: Shape
+    photo: Image
+    color: Color
+    width: Thickness
+    angle: Angle
+    correct: Recognize shape
+    more: More
+    flipX: Flip horizontally
+    flipY: Flip vertically
+    front: Bring to front
+    back: Send to back
+    ratio: Keep aspect ratio
+    copy: Copy
+    cut: Cut
+    lock: Lock
+    unlock: Unlock
+    group: Group
+    ungroup: Ungroup
+    share: Share as image
+    blocked: The format cannot rotate or flip images or rotate legacy rectangles.
+    locked: Locked items can only be copied or unlocked.
+    failed: Could not complete action
+    copied: Copied
+    noShape: Shape not recognized
   selectionBar:
     editPoints: Edit points
     lassoOpen: Circle did not close

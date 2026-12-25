@@ -48,6 +48,46 @@ void main() {
       expect(saved.editableGeometry?.kind, geometry.kind);
     }
   });
+  test('rectangle and freehand respect filters, locks and both rules', () {
+    final page = EditorPage(), select = Select.currentSelect;
+    final inside = mark(page, [const Offset(30, 40), const Offset(60, 60)]);
+    final locked = mark(page, [const Offset(40, 30), const Offset(60, 40)])
+      ..locked = true;
+    final tip = mark(page, [const Offset(90, 70), const Offset(160, 70)]);
+    final pencil = mark(page, [
+      const Offset(50, 60),
+      const Offset(62, 60),
+    ], tool: .pencil);
+    final shape = mark(page, [])
+      ..setGeometry(
+        HoldGeometry(.line, [const Offset(25, 25), const Offset(50, 25)]),
+      );
+    for (final rect in [false, true]) {
+      for (final touch in [false, true]) {
+        select.onDragStart(Offset.zero, 0, rectangle: rect);
+        if (!rect) select.onDragUpdate(const Offset(0, 100));
+        select.onDragUpdate(const Offset(100, 100));
+        if (!rect) select.onDragUpdate(const Offset(100, 0));
+        select.onDragEnd(
+          [inside, locked, tip, pencil, shape],
+          [],
+          touch: touch,
+          filter: const LassoFilter(types: 1),
+        );
+        expect(select.selectResult.strokes, [inside, if (touch) tip]);
+        final result = Select.inside(
+          select.selectResult.path,
+          0,
+          [inside, locked, pencil, shape],
+          [],
+          filter: const LassoFilter(types: 9, includeLocked: true),
+        );
+        expect(result.strokes, [inside, locked, shape]);
+        expect(result.locked, isTrue);
+        select.unselect();
+      }
+    }
+  });
   testGoldens('all handles, move, undo and redo', (tester) async {
     final editor = await open(tester);
     final page = editor.coreInfo.pages.first;

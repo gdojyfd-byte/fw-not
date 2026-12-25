@@ -86,6 +86,12 @@ class Toolbar extends StatefulWidget {
 }
 
 class _ToolbarState extends State<Toolbar> {
+  final _lassoKey = GlobalKey();
+  var _options = false;
+  void _closeOptions() {
+    if (_options) setState(() => _options = false);
+  }
+
   var showExportOptions = false;
   var showColorOptions = false;
   final toolOptionsType = ValueNotifier(ToolOptions.hide);
@@ -237,18 +243,27 @@ class _ToolbarState extends State<Toolbar> {
           onPressed: widget.redo,
           child: const DockGlyph(.redo),
         ),
-        ToolbarIconButton(
-          tooltip: labels.select,
-          selected: widget.currentTool is Select,
-          enabled: editable,
-          onPressed: () {
-            setState(() {
-              showColorOptions = showExportOptions = false;
-              toolOptionsType.value = .hide;
-            });
-            widget.setTool(Select.currentSelect);
-          },
-          child: const DockGlyph(.lasso),
+        TapRegion(
+          groupId: _lassoKey,
+          child: ToolbarIconButton(
+            key: _lassoKey,
+            tooltip: labels.select,
+            selected: widget.currentTool is Select,
+            enabled: editable,
+            onPressed: () {
+              setState(() {
+                showColorOptions = showExportOptions = false;
+                toolOptionsType.value = .hide;
+              });
+              Tooltip.dismissAllToolTips();
+              if (widget.currentTool is Select) {
+                setState(() => _options = !_options);
+              } else {
+                widget.setTool(Select.currentSelect);
+              }
+            },
+            child: const DockGlyph(.lasso),
+          ),
         ),
         penButton(Pen.currentPen, Pen.currentPen.name, .pen, .pen),
         penButton(Pencil.currentPencil, t.editor.pens.pencil, .pencil, .pencil),
@@ -324,6 +339,8 @@ class _ToolbarState extends State<Toolbar> {
         ),
       ],
       panel: (axis) {
+        if (_options && widget.currentTool is Select)
+          return LassoOptions(anchor: _lassoKey, close: _closeOptions);
         if (showExportOptions) {
           return ExportBar(
             axis: axis,
@@ -370,7 +387,7 @@ class _ToolbarState extends State<Toolbar> {
           );
         }
         return switch (toolOptionsType.value) {
-          .hide => widget.currentTool is Select ? const LassoOptions() : null,
+          .hide => null,
           .pen => PenModal(
             getTool: () => Pen.currentPen,
             setTool: widget.setTool,

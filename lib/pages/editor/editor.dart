@@ -33,11 +33,13 @@ import 'package:saber/components/theming/saber_theme.dart';
 import 'package:saber/components/toolbar/dock_layout.dart';
 import 'package:saber/components/toolbar/editor_bottom_sheet.dart';
 import 'package:saber/components/toolbar/editor_page_manager.dart';
+import 'package:saber/components/toolbar/floating_dock.dart';
 import 'package:saber/components/toolbar/toolbar.dart';
 import 'package:saber/data/editor/editor_core_info.dart';
 import 'package:saber/data/editor/editor_exporter.dart';
 import 'package:saber/data/editor/editor_history.dart';
 import 'package:saber/data/editor/page.dart';
+import 'package:saber/data/editor/selection_image.dart';
 import 'package:saber/data/extensions/change_notifier_extensions.dart';
 import 'package:saber/data/extensions/matrix4_extensions.dart';
 import 'package:saber/data/file_manager/file_manager.dart';
@@ -799,10 +801,15 @@ class EditorState extends State<Editor> {
     _planetHold = null;
   }
 
+  LassoFilter get _filter => LassoFilter(
+    types: stows.lassoTypes.value,
+    includeLocked: stows.lassoLocked.value,
+  );
   SelectResult? _selectedContents(PlanetLoop loop, EditorPage page) =>
       loop.contents(
         page,
         touch: stows.lassoTouch.value,
+        filter: _filter,
         ignore: loop.stroke == _armed?.stroke ? _incidentalDots : const {},
       );
 
@@ -819,6 +826,7 @@ class EditorState extends State<Editor> {
     final select = Select.currentSelect;
     if (currentTool != select ||
         !select.doneSelecting ||
+        select.selectResult.locked ||
         !stows.lassoTouch.value ||
         coreInfo.readOnly)
       return false;
@@ -836,7 +844,7 @@ class EditorState extends State<Editor> {
       box.globalToLocal(event.position),
       4 / box.getTransformTo(null).approxScale,
     );
-    if (target == null) return false;
+    if (target == null || !_filter.accepts(target)) return false;
     _adjust = LassoAdjustment(
       event,
       page,
@@ -856,6 +864,7 @@ class EditorState extends State<Editor> {
   }
 
   void _checkShape(PointerDownEvent event) {
+    if (_capture != null) setState(() => _capture = null);
     if (_adjustInk(event)) return;
     if (_selectionPointer != null) {
       if (!_selectionStylus) _stopSelectionTimer();
@@ -1007,6 +1016,7 @@ class EditorState extends State<Editor> {
   }
 
   void _deleteSelection(SelectResult selection) {
+    if (selection.locked) return;
     final page = coreInfo.pages[selection.pageIndex];
     for (final stroke in selection.strokes) {
       page.strokes.remove(stroke);
@@ -1022,7 +1032,7 @@ class EditorState extends State<Editor> {
   }
 
   void _colorSelection(List<Stroke> strokes, Color color) {
-    if (strokes.isEmpty) return;
+    if (strokes.isEmpty || strokes.any((s) => s.locked)) return;
     final changes = <Stroke, Change<Color>>{};
     for (final stroke in strokes) {
       changes[stroke] = Change(previous: stroke.color, current: color);
@@ -1115,6 +1125,47 @@ class EditorState extends State<Editor> {
     return box.getTransformTo(null).approxScale;
   }
 
+  (int, Path)? _capture;
+  void _message(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(text), duration: const Duration(seconds: 2)),
+      );
+  }
+
+  Future<void> _imageAction(
+    int index,
+    Path clip, {
+    bool copy = false,
+    SelectResult? items,
+  }) async {
+    final labels = t.editor.fwSelection;
+    setState(() => _capture = null);
+    try {
+      final bytes = await selectionImage(coreInfo, index, clip, items: items);
+      if (!mounted) return;
+      if (copy) {
+        final clipboard = SystemClipboard.instance;
+        if (clipboard == null) throw UnsupportedError('Clipboard');
+        final item = DataWriterItem()..add(Formats.png(bytes));
+        await clipboard.write([item]);
+        _message(labels.copied);
+      } else {
+        await FileManager.exportFile(
+          'FW-selection.png',
+          bytes,
+          isImage: true,
+          context: context,
+        );
+      }
+    } catch (e, stack) {
+      log.warning('Selection export', e, stack);
+      _message(labels.failed);
+    }
+  }
+
   final _keepRatio = false;
   void _commitSelection(SelectionSnapshot before) {
     final result = Select.currentSelect.selectResult;
@@ -1177,6 +1228,39 @@ class EditorState extends State<Editor> {
                 press: _adjustInk,
                 release: _selectionMotion,
                 cancel: _finishAdjustment,
+              ),
+            ),
+          ),
+        if (_capture case (final index, final path))
+          DockAvoider(
+            child: Material(
+              color: FloatingDock.surface,
+              borderRadius: BorderRadius.circular(18),
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextButton(
+                      onPressed: () => _imageAction(index, path, copy: true),
+                      child: Text(
+                        t.editor.fwSelection.copy,
+                        style: const TextStyle(color: Colors.white),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () => _imageAction(index, path),
+                      child: Text(
+                        t.editor.fwSelection.share,
+                        style: const TextStyle(color: Colors.white),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => setState(() => _capture = null),
+                      icon: const Icon(Icons.close, color: Colors.white),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -1291,7 +1375,8 @@ class EditorState extends State<Editor> {
 
     if (currentTool == Tool.textEditing) return false;
 
-    if (!stows.editorFingerDrawing.value &&
+    if (currentTool is! Select &&
+        !stows.editorFingerDrawing.value &&
         currentPointerKind != .stylus &&
         currentPointerKind != .invertedStylus &&
         currentPressure == null) {
@@ -1365,10 +1450,15 @@ class EditorState extends State<Editor> {
       final select = currentTool as Select;
       if (select.doneSelecting &&
           select.selectResult.pageIndex == dragPageIndex! &&
-          select.selectResult.path.contains(position)) {
+          !select.selectResult.locked &&
+          select.selectResult.bounds.contains(position)) {
         // drag selection in onDrawUpdate
       } else {
-        select.onDragStart(position, dragPageIndex!);
+        select.onDragStart(
+          position,
+          dragPageIndex!,
+          rectangle: stows.lassoRect.value,
+        );
         history.canRedo = true; // selection doesn't affect history
       }
     } else if (currentTool is LaserPointer) {
@@ -1429,6 +1519,7 @@ class EditorState extends State<Editor> {
     } else if (currentTool is Select) {
       final select = currentTool as Select;
       if (select.doneSelecting) {
+        if (select.selectResult.locked) return;
         // Between -1 and 1
         int pageOffset = 0;
         if (position.dy > page.size.height + changePageThreshold) {
@@ -1632,10 +1723,18 @@ class EditorState extends State<Editor> {
           select.selectResult.pageIndexStart = select.selectResult.pageIndex;
         } else {
           shouldSave = false;
+          if (stows.lassoCapture.value) {
+            final path = select.selectResult.path..close();
+            if (!path.getBounds().isEmpty)
+              _capture = (select.selectResult.pageIndex, path);
+            select.unselect();
+            return;
+          }
           select.onDragEnd(
             page.strokes,
             page.images.where((i) => i != page.backgroundImage).toList(),
             touch: stows.lassoTouch.value,
+            filter: _filter,
           );
 
           if (select.selectResult.isEmpty) {
@@ -2344,7 +2443,7 @@ class EditorState extends State<Editor> {
               : null,
           duplicateSelection: () {
             final select = currentTool as Select;
-            if (!select.doneSelecting) return;
+            if (!select.doneSelecting || select.selectResult.locked) return;
 
             setState(() {
               final page = coreInfo.pages[select.selectResult.pageIndex];
@@ -2406,7 +2505,7 @@ class EditorState extends State<Editor> {
               } else if (currentTool is Select) {
                 // Changes color of selected strokes
                 final select = currentTool as Select;
-                if (select.doneSelecting) {
+                if (select.doneSelecting && !select.selectResult.locked) {
                   _colorSelection(select.selectResult.strokes, color);
                 }
               }
@@ -2768,10 +2867,10 @@ class EditorState extends State<Editor> {
     if (coreInfo.readOnly) return;
     final page = coreInfo.pages[pageIndex];
     setState(() {
-      final removedStrokes = page.strokes.toList();
-      final removedImages = page.images.toList();
-      page.strokes.clear();
-      page.images.clear();
+      final removedStrokes = page.strokes.where((s) => !s.locked).toList();
+      final removedImages = page.images.where((s) => !s.locked).toList();
+      page.strokes.removeWhere((s) => !s.locked);
+      page.images.removeWhere((s) => !s.locked);
       removeExcessPages();
       history.recordChange(
         HistoricDelete(strokes: removedStrokes, images: removedImages),
@@ -2786,10 +2885,10 @@ class EditorState extends State<Editor> {
       final removedStrokes = <Stroke>[];
       final removedImages = <EditorImage>[];
       for (final page in coreInfo.pages) {
-        removedStrokes.addAll(page.strokes);
-        removedImages.addAll(page.images);
-        page.strokes.clear();
-        page.images.clear();
+        removedStrokes.addAll(page.strokes.where((s) => !s.locked));
+        removedImages.addAll(page.images.where((s) => !s.locked));
+        page.strokes.removeWhere((s) => !s.locked);
+        page.images.removeWhere((s) => !s.locked);
       }
       removeExcessPages();
       history.recordChange(

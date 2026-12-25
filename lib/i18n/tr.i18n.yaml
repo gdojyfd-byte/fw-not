@@ -359,6 +359,42 @@ editor:
     setAsBackground: Arkaplan olarak ayarla
     removeAsBackground: Arkaplanı kaldır
     delete: Sil
+  fwSelection:
+    lasso: Kement
+    form: Biçim
+    free: Serbest
+    rect: Dikdörtgen
+    rule: Neyi alsın
+    include: Kilitlileri de seç
+    capture: Ekran görüntüsü al
+    types: Şunları seç
+    pens: Dolma ve tükenmez
+    pencil: Kurşun
+    marker: Fosforlu
+    shape: Şekil
+    photo: Resim
+    color: Renk
+    width: Kalınlık
+    angle: Açı
+    correct: Şekle düzelt
+    more: Diğer
+    flipX: Yatay çevir
+    flipY: Dikey çevir
+    front: En öne al
+    back: En arkaya al
+    ratio: En-boy oranını koru
+    copy: Kopyala
+    cut: Kes
+    lock: Kilitle
+    unlock: Kilidi aç
+    group: Grupla
+    ungroup: Grubu çöz
+    share: Görüntü olarak paylaş
+    blocked: Kayıt biçimi resimlerde döndürme ve çevirmeyi, eski dikdörtgenlerde döndürmeyi desteklemiyor.
+    locked: Kilitli öğeler yalnızca kopyalanabilir veya açılabilir.
+    failed: İşlem tamamlanamadı
+    copied: Kopyalandı
+    noShape: Şekil tanınamadı
   selectionBar:
     editPoints: Noktaları düzenle
     lassoOpen: Çember kapanmadı

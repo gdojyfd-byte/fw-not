@@ -6,6 +6,23 @@ import 'package:saber/components/canvas/image/editor_image.dart';
 import 'package:saber/data/tools/_tool.dart';
 import 'package:sbn/tool_id.dart';
 
+class LassoFilter {
+  const new({this.types = 31, this.includeLocked = false});
+  final int types;
+  final bool includeLocked;
+  bool accepts(Stroke s) {
+    if (s.locked && !includeLocked) return false;
+    final mask = s.editableGeometry != null || s.toolId == .shapePen
+        ? 8
+        : switch (s.toolId) {
+            .pencil => 2,
+            .highlighter => 4,
+            _ => 1,
+          };
+    return types & mask != 0;
+  }
+}
+
 class Select extends Tool {
   new _();
 
@@ -52,7 +69,9 @@ class Select extends Tool {
     }).key;
   }
 
-  void onDragStart(Offset position, int pageIndex) {
+  Offset? _corner;
+  void onDragStart(Offset position, int pageIndex, {bool rectangle = false}) {
+    _corner = rectangle ? position : null;
     doneSelecting = false;
     selectResult = SelectResult(
       pageIndex: pageIndex,
@@ -66,7 +85,11 @@ class Select extends Tool {
   }
 
   void onDragUpdate(Offset position) {
-    selectResult.path.lineTo(position.dx, position.dy);
+    if (_corner case final corner?) {
+      selectResult.path = Path()..addRect(Rect.fromPoints(corner, position));
+    } else {
+      selectResult.path.lineTo(position.dx, position.dy);
+    }
   }
 
   /// Adds the indices of any [strokes] that are inside the selection area
@@ -74,6 +97,7 @@ class Select extends Tool {
   void onDragEnd(
     List<Stroke> strokes,
     List<EditorImage> images, {
+    LassoFilter filter = const LassoFilter(),
     bool touch = false,
   }) {
     selectResult.path.close();
@@ -84,6 +108,7 @@ class Select extends Tool {
       selectResult.pageIndex,
       strokes,
       images,
+      filter: filter,
       touch: touch,
     );
   }
@@ -93,11 +118,14 @@ class Select extends Tool {
     int pageIndex,
     Iterable<Stroke> strokes,
     Iterable<EditorImage> images, {
+    LassoFilter filter = const LassoFilter(),
     bool touch = false,
     bool expandGroups = true,
   }) {
     final bounds = path.getBounds();
-    final candidates = strokes.where((s) => !s.locked && !s.isEmpty).toList();
+    final candidates = strokes
+        .where((s) => !s.isEmpty && filter.accepts(s))
+        .toList();
     final hits = <Stroke>{};
     final groups = <String>{};
     for (final s in candidates) {
@@ -128,7 +156,8 @@ class Select extends Tool {
       ],
       images: [
         for (final image in images)
-          if (!image.locked &&
+          if (filter.types & 16 != 0 &&
+              (filter.includeLocked || !image.locked) &&
               image is! PdfEditorImage &&
               bounds.overlaps(image.dstRect) &&
               (touch

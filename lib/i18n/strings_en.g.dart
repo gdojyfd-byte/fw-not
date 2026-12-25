@@ -315,6 +315,7 @@ class Translations$editor$en {
 	late final Translations$editor$penOptions$en penOptions = Translations$editor$penOptions$en.internal(_root);
 	late final Translations$editor$colors$en colors = Translations$editor$colors$en.internal(_root);
 	late final Translations$editor$imageOptions$en imageOptions = Translations$editor$imageOptions$en.internal(_root);
+	late final Translations$editor$fwSelection$en fwSelection = Translations$editor$fwSelection$en.internal(_root);
 	late final Translations$editor$selectionBar$en selectionBar = Translations$editor$selectionBar$en.internal(_root);
 	late final Translations$editor$menu$en menu = Translations$editor$menu$en.internal(_root);
 	late final Translations$editor$photoPdfError$en photoPdfError = Translations$editor$photoPdfError$en.internal(_root);
@@ -1340,6 +1341,120 @@ class Translations$editor$imageOptions$en {
 
 	/// en: 'Delete'
 	String get delete => 'Delete';
+}
+
+// Path: editor.fwSelection
+class Translations$editor$fwSelection$en {
+	Translations$editor$fwSelection$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Lasso'
+	String get lasso => 'Lasso';
+
+	/// en: 'Shape'
+	String get form => 'Shape';
+
+	/// en: 'Freehand'
+	String get free => 'Freehand';
+
+	/// en: 'Rectangle'
+	String get rect => 'Rectangle';
+
+	/// en: 'Selection rule'
+	String get rule => 'Selection rule';
+
+	/// en: 'Include locked items'
+	String get include => 'Include locked items';
+
+	/// en: 'Capture screenshot'
+	String get capture => 'Capture screenshot';
+
+	/// en: 'Select these'
+	String get types => 'Select these';
+
+	/// en: 'Fountain and ballpoint'
+	String get pens => 'Fountain and ballpoint';
+
+	/// en: 'Pencil'
+	String get pencil => 'Pencil';
+
+	/// en: 'Highlighter'
+	String get marker => 'Highlighter';
+
+	/// en: 'Shape'
+	String get shape => 'Shape';
+
+	/// en: 'Image'
+	String get photo => 'Image';
+
+	/// en: 'Color'
+	String get color => 'Color';
+
+	/// en: 'Thickness'
+	String get width => 'Thickness';
+
+	/// en: 'Angle'
+	String get angle => 'Angle';
+
+	/// en: 'Recognize shape'
+	String get correct => 'Recognize shape';
+
+	/// en: 'More'
+	String get more => 'More';
+
+	/// en: 'Flip horizontally'
+	String get flipX => 'Flip horizontally';
+
+	/// en: 'Flip vertically'
+	String get flipY => 'Flip vertically';
+
+	/// en: 'Bring to front'
+	String get front => 'Bring to front';
+
+	/// en: 'Send to back'
+	String get back => 'Send to back';
+
+	/// en: 'Keep aspect ratio'
+	String get ratio => 'Keep aspect ratio';
+
+	/// en: 'Copy'
+	String get copy => 'Copy';
+
+	/// en: 'Cut'
+	String get cut => 'Cut';
+
+	/// en: 'Lock'
+	String get lock => 'Lock';
+
+	/// en: 'Unlock'
+	String get unlock => 'Unlock';
+
+	/// en: 'Group'
+	String get group => 'Group';
+
+	/// en: 'Ungroup'
+	String get ungroup => 'Ungroup';
+
+	/// en: 'Share as image'
+	String get share => 'Share as image';
+
+	/// en: 'The format cannot rotate or flip images or rotate legacy rectangles.'
+	String get blocked => 'The format cannot rotate or flip images or rotate legacy rectangles.';
+
+	/// en: 'Locked items can only be copied or unlocked.'
+	String get locked => 'Locked items can only be copied or unlocked.';
+
+	/// en: 'Could not complete action'
+	String get failed => 'Could not complete action';
+
+	/// en: 'Copied'
+	String get copied => 'Copied';
+
+	/// en: 'Shape not recognized'
+	String get noShape => 'Shape not recognized';
 }
 
 // Path: editor.selectionBar

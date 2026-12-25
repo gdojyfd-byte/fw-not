@@ -3,6 +3,13 @@ import 'package:path_drawing/path_drawing.dart';
 
 /// FW's 24-unit line drawings. The same stroke weight is used on both axes.
 enum DockIcon {
+  shape('M3 20L11 4L21 20Z M3 20H21'),
+  width('M3 5H21 M3 11H21 M3 12H21 M3 17H21 M3 18H21 M3 19H21'),
+  angle('M3 19L17 4 M3 19H22 M13 19Q13 15 10 12'),
+  copy('M8 8H21V21H8Z M4 15H3V3H15V5'),
+  trash('M3 6H21 M9 6V3H15V6 M6 6L7 21H17L18 6 M10 10V17 M14 10V17'),
+  more('M5 11V13 M12 11V13 M19 11V13'),
+  close('M6 6L18 18 M6 18L18 6'),
   undo('M8 4L3 9L8 14 M3 9H14C23 9 23 20 14 20H11'),
   redo('M16 4L21 9L16 14 M21 9H10C1 9 1 20 10 20H13'),
   lasso(

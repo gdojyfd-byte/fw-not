@@ -4,6 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/toolbar/dock_effects.dart';
 import 'package:saber/components/toolbar/dock_layout.dart';
+import 'package:saber/components/toolbar/lasso_options.dart';
 import 'package:saber/data/editor/dock_position.dart';
 import 'package:saber/data/prefs.dart';
 import 'package:saber/data/tools/pen.dart';
@@ -327,6 +328,8 @@ class _FloatingDockState extends State<FloatingDock>
       !side && a.y > 0 ? dock.top - gap : size.height - gap,
     );
     if (area.width < 48 || area.height < 48) return const SizedBox.shrink();
+    if (menu is LassoOptions)
+      return Positioned.fromRect(rect: area, child: menu);
     return Positioned.fromRect(
       rect: area,
       child: Align(

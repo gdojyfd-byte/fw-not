@@ -423,9 +423,13 @@ void main() {
     page.strokes.addAll([a, b]);
     await tester.tap(find.byTooltip(t.editor.toolbar.select));
     await tester.pumpAndSettle();
+    expect(find.text(t.editor.toolbar.lassoInside), findsNothing);
+    await tester.tap(find.byTooltip(t.editor.toolbar.select));
+    await tester.pumpAndSettle();
     await tester.tap(find.text(t.editor.toolbar.lassoInside));
     expect(stows.lassoTouch.value, isFalse);
     await tester.tap(find.text(t.editor.toolbar.lassoTouch));
+    await tester.tap(find.byTooltip(t.editor.toolbar.select));
     await tester.pumpAndSettle();
     final g = await tester.startGesture(
       center - const Offset(8, 10),

@@ -186,6 +186,18 @@ class Stows {
     true,
     volatile: !_isOnMainIsolate,
   );
+  final lassoRect = PlainStow('lassoRect', false, volatile: !_isOnMainIsolate);
+  final lassoLocked = PlainStow(
+    'lassoLocked',
+    false,
+    volatile: !_isOnMainIsolate,
+  );
+  final lassoCapture = PlainStow(
+    'lassoCapture',
+    false,
+    volatile: !_isOnMainIsolate,
+  );
+  final lassoTypes = PlainStow('lassoTypes', 31, volatile: !_isOnMainIsolate);
   final lassoTouch = PlainStow('lassoTouch', true, volatile: !_isOnMainIsolate);
   final circleSelect = PlainStow(
     'circleSelect',

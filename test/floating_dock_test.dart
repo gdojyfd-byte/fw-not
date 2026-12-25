@@ -161,6 +161,48 @@ void main() {
     expect(stows.dockPosition, DockPosition.right);
   });
 
+  testWidgets('lasso settings point to the actual tool at every anchor', (
+    tester,
+  ) async {
+    await open(tester);
+    final old = stows.accentColor.value;
+    stows.accentColor.value = const Color(0xff100522);
+    addTearDown(() => stows.accentColor.value = old);
+    final button = find.byTooltip(t.editor.toolbar.select);
+    final settings = find.byKey(const ValueKey('lasso-settings'));
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(settings, findsNothing);
+    for (final anchor in DockPosition.values) {
+      stows.editorDock.value = anchor.name;
+      await tester.pumpAndSettle();
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      final rect = tester.getRect(settings), target = tester.getCenter(button);
+      expect(rect.overlaps(tester.getRect(dock)), isFalse);
+      expect(
+        tester.getRect(find.byType(FloatingDock)).contains(rect.center),
+        isTrue,
+      );
+      if (anchor.vertical || anchor.corner) {
+        expect(target.dy, inInclusiveRange(rect.top, rect.bottom));
+      } else {
+        expect(target.dx, inInclusiveRange(rect.left, rect.right));
+      }
+      expect(
+        tester
+            .widget<Text>(find.text(t.editor.toolbar.lassoTouch))
+            .style!
+            .color,
+        Colors.white,
+      );
+      await tester.tapAt(
+        rect.center.dx < 640 ? const Offset(960, 400) : const Offset(320, 400),
+      );
+      await tester.pumpAndSettle();
+      expect(settings, findsNothing);
+    }
+  });
   testWidgets('reduced motion places the dock immediately', (tester) async {
     await open(tester, reduce: true);
     final g = await tester.startGesture(tester.getCenter(grip), kind: .mouse);
