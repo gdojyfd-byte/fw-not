@@ -26,6 +26,7 @@ class HoldLine {
   });
 
   final Stroke stroke;
+  late final _raw = <Offset>[stroke.firstPosition];
   final Offset screenStart;
   final void Function() redraw;
   final bool lines, shapes;
@@ -39,12 +40,18 @@ class HoldLine {
   late Offset _tip;
   late double _distance;
 
-  void update(Offset screen, Offset position, double? pressure) {
+  void update(
+    Offset screen,
+    Offset position,
+    double? pressure, [
+    Duration? time,
+  ]) {
     if (_locked != null) {
       if (!_cancelled) _drag(_locked!, position);
       return;
     }
-    stroke.addPoint(position, pressure);
+    _raw.add(position);
+    stroke.addSample(position, pressure, time);
     if (_cancelled) return;
     _tip = position;
     _distance = (screen - screenStart).distance;
@@ -71,7 +78,7 @@ class HoldLine {
     if (Pen.currentStroke != stroke || _cancelled) return;
     final straight =
         _distance >= HoldConfig.minLength &&
-        stroke.followsLine(HoldConfig.lineError);
+        Stroke.followsLine(_raw, HoldConfig.lineError);
     if (straight && !lines) return;
     final geometry = straight
         ? HoldGeometry(.line, [
@@ -79,7 +86,7 @@ class HoldLine {
             snapEdge(stroke.firstPosition, _tip),
           ])
         : shapes
-        ? HoldRecognizer(_scale).recognize(stroke.positions)
+        ? HoldRecognizer(_scale).recognize(_raw)
         : null;
     if (geometry == null) return;
     _locked = geometry;

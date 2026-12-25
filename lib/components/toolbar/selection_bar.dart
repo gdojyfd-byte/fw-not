@@ -4,11 +4,13 @@ import 'package:saber/components/theming/adaptive_icon.dart';
 import 'package:saber/i18n/strings.g.dart';
 
 class SelectionBar extends StatelessWidget {
+  final VoidCallback? editPoints;
   final VoidCallback duplicateSelection;
   final VoidCallback deleteSelection;
 
   const new({
     super.key,
+    this.editPoints,
     required this.duplicateSelection,
     required this.deleteSelection,
   });
@@ -18,6 +20,12 @@ class SelectionBar extends StatelessWidget {
     return Row(
       mainAxisAlignment: .center,
       children: [
+        if (editPoints != null)
+          IconButton(
+            onPressed: editPoints,
+            tooltip: t.editor.selectionBar.editPoints,
+            icon: const Icon(Icons.polyline_outlined),
+          ),
         IconButton(
           onPressed: duplicateSelection,
           style: TextButton.styleFrom(

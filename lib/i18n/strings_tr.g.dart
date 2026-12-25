@@ -110,6 +110,12 @@ class _Translations$settings$tr extends Translations$settings$en {
 	@override late final _Translations$settings$layoutSizes$tr layoutSizes = _Translations$settings$layoutSizes$tr._(_root);
 	@override late final _Translations$settings$accentColorPicker$tr accentColorPicker = _Translations$settings$accentColorPicker$tr._(_root);
 	@override String get systemLanguage => 'Sistem dili';
+	@override List<String> get dockCorners => [
+		'Sol üst',
+		'Sağ üst',
+		'Sağ alt',
+		'Sol alt',
+	];
 	@override List<String> get axisDirections => [
 		'Üst',
 		'Sağ',
@@ -460,6 +466,11 @@ class _Translations$settings$prefLabels$tr extends Translations$settings$prefLab
 	@override String get shapeRecognitionDelay => 'Şekil tanıma gecikmesi';
 	@override String get holdToStraighten => 'Basılı tutunca düzelt';
 	@override String get holdShapes => 'Basılı tutunca şekilleri düzelt';
+	@override String get circleSelect => 'Çemberle seç';
+	@override String get drawingRecorder => 'Çizim kaydı (deneme)';
+	@override String get shareRecording => 'Kaydı paylaş';
+	@override String get lassoHints => 'Algılama ipucu';
+	@override String get circleErase => 'Çemberi çizerek sil';
 	@override String get editShapes => 'Basılı tutunca şekilleri düzenle';
 	@override String get autoStraightenLines => 'Çizgileri otomatik düzleştir';
 	@override String get customDataDir => 'Özel Saber klasörü';
@@ -473,6 +484,8 @@ class _Translations$settings$prefDescriptions$tr extends Translations$settings$p
 	final TranslationsTr _root; // ignore: unused_field
 
 	// Translations
+	@override String get drawingRecorder => 'Son 20 çizginin konum, zaman ve basınç verileri yalnızca cihaz belleğinde tutulur. Kaydı kapatınca veya uygulamadan çıkınca silinir.';
+	@override String get emptyRecording => 'Önce bir çizgi çizin.';
 	@override String get hyperlegibleFont => 'Atkinson Hyperlegible, görme sorunu yaşayanların okumasını kolaylaştıran bir fonttur';
 	@override String get allowInsecureConnections => '(Önerilmez) Saber\'ın kendinden imzalı/güvensiz sertifika kullanan sunuculara bağlanmasına izin verir';
 	@override String get preferGreyscale => 'E-mürekkep ekranlar için';
@@ -678,6 +691,9 @@ class _Translations$editor$toolbar$tr extends Translations$editor$toolbar$en {
 	final TranslationsTr _root; // ignore: unused_field
 
 	// Translations
+	@override String get lassoTouch => 'Dokunduğunu seç';
+	@override String get lassoInside => 'İçindekileri seç';
+	@override String get moveDock => 'Araç çubuğunu taşımak için sürükleyin';
 	@override String get toggleColors => 'Renklere geç (Ctrl C)';
 	@override String get select => 'Seç';
 	@override String get toggleEraser => 'Silgiyi aktifleştir (Ctrl E)';
@@ -714,6 +730,21 @@ class _Translations$editor$penOptions$tr extends Translations$editor$penOptions$
 
 	// Translations
 	@override String get size => 'Boyut';
+	@override String get natural => 'Doğal';
+	@override String get fountain => 'Dolma';
+	@override String get sharpness => 'Uç keskinliği';
+	@override String get liveliness => 'Canlılık';
+	@override String get sensitivity => 'Basınç duyarlılığı';
+	@override String get stability => 'Çizgi sabitleme';
+	@override String get reset => 'Varsayılana dön';
+	@override String get drawHold => 'Çiz ve tut';
+	@override String get cursor => 'İmleç';
+	@override String get matchPen => 'Kalemle aynı';
+	@override String get fixed => 'Sabit';
+	@override String get diameter => 'Çap';
+	@override String get cursorBlack => 'Siyah';
+	@override String get inkColor => 'Kalem rengi';
+	@override String get opacity => 'Opaklık';
 }
 
 // Path: editor.colors
@@ -773,6 +804,15 @@ class _Translations$editor$selectionBar$tr extends Translations$editor$selection
 	final TranslationsTr _root; // ignore: unused_field
 
 	// Translations
+	@override String get editPoints => 'Noktaları düzenle';
+	@override String get lassoOpen => 'Çember kapanmadı';
+	@override String get lassoSmall => 'Çember çok küçük';
+	@override String get lassoMoved => 'Kalem oynadı';
+	@override String get lassoEmpty => 'İçerik yok';
+	@override String get lassoCurved => 'Çizgi fazla eğri';
+	@override String get lassoShort => 'Çizgi taşmadı';
+	@override String get lassoLate => '8 saniye geçti';
+	@override String get erased => 'İçerik silindi';
 	@override String get delete => 'Sil';
 	@override String get duplicate => 'Çoğalt';
 }

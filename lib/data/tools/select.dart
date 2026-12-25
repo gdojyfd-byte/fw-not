@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/canvas/_stroke.dart';
 import 'package:saber/components/canvas/image/editor_image.dart';
@@ -10,7 +12,7 @@ class Select extends Tool {
   static final _currentSelect = Select._();
   static Select get currentSelect => _currentSelect;
 
-  /// The minimum ratio of points inside a stroke or image
+  /// The minimum fraction of stroke length or image area
   /// for it to be selected.
   static const minPercentInside = 0.7;
 
@@ -69,58 +71,111 @@ class Select extends Tool {
 
   /// Adds the indices of any [strokes] that are inside the selection area
   /// to [selectResult.indices].
-  void onDragEnd(List<Stroke> strokes, List<EditorImage> images) {
+  void onDragEnd(
+    List<Stroke> strokes,
+    List<EditorImage> images, {
+    bool touch = false,
+  }) {
     selectResult.path.close();
     doneSelecting = true;
 
-    for (int i = 0; i < strokes.length; i++) {
-      final stroke = strokes[i];
-      final percentInside = polygonPercentInside(
-        selectResult.path,
-        stroke.lowQualityPolygon,
-      );
-      if (percentInside > minPercentInside) {
-        selectResult.strokes.add(stroke);
-      }
-    }
+    selectResult = inside(
+      selectResult.path,
+      selectResult.pageIndex,
+      strokes,
+      images,
+      touch: touch,
+    );
+  }
 
-    for (int i = 0; i < images.length; i++) {
-      final image = images[i];
-      final percentInside = rectPercentInside(selectResult.path, image.dstRect);
-      if (percentInside >= minPercentInside) {
-        selectResult.images.add(image);
+  static SelectResult inside(
+    Path path,
+    int pageIndex,
+    Iterable<Stroke> strokes,
+    Iterable<EditorImage> images, {
+    bool touch = false,
+    bool expandGroups = true,
+  }) {
+    final bounds = path.getBounds();
+    final candidates = strokes.where((s) => !s.locked && !s.isEmpty).toList();
+    final hits = <Stroke>{};
+    final groups = <String>{};
+    for (final s in candidates) {
+      if (!bounds.overlaps(
+        s.lowQualityPath.getBounds().inflate(s.options.size),
+      ))
+        continue;
+      final points = s.positions;
+      // Legacy circle and rectangle objects store an outline instead of samples.
+      final line = points.length < 2
+          ? [...s.lowQualityPolygon, s.lowQualityPolygon.first]
+          : points;
+      if (touch
+          ? (points.isNotEmpty && intersects(path, s.lowQualityPath)) ||
+                coverage(path, line, any: true) > 0
+          : coverage(path, line) >= minPercentInside) {
+        hits.add(s);
+        if (expandGroups && s.groupId != null) groups.add(s.groupId!);
       }
     }
+    return SelectResult(
+      pageIndex: pageIndex,
+      pageIndexStart: pageIndex,
+      path: path,
+      strokes: [
+        for (final s in candidates)
+          if (hits.contains(s) || groups.contains(s.groupId)) s,
+      ],
+      images: [
+        for (final image in images)
+          if (!image.locked &&
+              image is! PdfEditorImage &&
+              bounds.overlaps(image.dstRect) &&
+              (touch
+                  ? intersects(path, Path()..addRect(image.dstRect))
+                  : rectPercentInside(path, image.dstRect) >= minPercentInside))
+            image,
+      ],
+    );
+  }
+
+  static bool intersects(Path a, Path b) =>
+      !Path.combine(PathOperation.intersect, a, b).getBounds().isEmpty;
+
+  // Integrate by distance, independent of pen sample rate or vertex count.
+  static double coverage(Path path, List<Offset> line, {bool any = false}) {
+    if (line.isEmpty) return 0;
+    double total = 0, inside = 0;
+    for (int i = 1; i < line.length; i++) {
+      final a = line[i - 1], b = line[i];
+      final length = (b - a).distance;
+      if (length == 0 || !length.isFinite) continue;
+      final n = min(4096, length.ceil());
+      total += length;
+      for (int j = 0; j < n; j++) {
+        if (!path.contains(Offset.lerp(a, b, (j + .5) / n)!)) continue;
+        if (any) return 1;
+        inside += length / n;
+      }
+    }
+    return total == 0 ? (path.contains(line.first) ? 1 : 0) : inside / total;
   }
 
   static double rectPercentInside(Path selection, Rect rect) {
-    const int gridSize = 5;
-    final gridCellWidth = rect.width / (gridSize - 1);
-    final gridCellHeight = rect.height / (gridSize - 1);
-
-    int pointsInside = 0;
-    for (int x = 0; x < gridSize; x++) {
-      for (int y = 0; y < gridSize; y++) {
+    const grid = 40;
+    int count = 0;
+    for (int x = 0; x < grid; x++) {
+      for (int y = 0; y < grid; y++) {
         if (selection.contains(
-          Offset(rect.left + gridCellWidth * x, rect.top + gridCellHeight * y),
-        )) {
-          pointsInside++;
-        }
+          Offset(
+            rect.left + rect.width * (x + .5) / grid,
+            rect.top + rect.height * (y + .5) / grid,
+          ),
+        ))
+          count++;
       }
     }
-
-    // times 1.25 because the grid is not very accurate
-    return pointsInside / (gridSize * gridSize) * 1.25;
-  }
-
-  static double polygonPercentInside(Path selection, List<Offset> polygon) {
-    int pointsInside = 0;
-    for (final point in polygon) {
-      if (selection.contains(point)) {
-        pointsInside++;
-      }
-    }
-    return pointsInside / polygon.length;
+    return count / (grid * grid);
   }
 }
 
@@ -128,6 +183,7 @@ class SelectResult {
   int pageIndex;
   final List<Stroke> strokes;
   final List<EditorImage> images;
+  final bool orbit;
   Path path;
   int? pageIndexStart;
 
@@ -135,6 +191,7 @@ class SelectResult {
     required this.pageIndex,
     required this.strokes,
     required this.images,
+    this.orbit = false,
     required this.path,
     required this.pageIndexStart,
   });
@@ -147,6 +204,7 @@ class SelectResult {
     int? pageIndex,
     List<Stroke>? strokes,
     List<EditorImage>? images,
+    bool? orbit,
     Path? path,
     int? pageIndexStart,
   }) {
@@ -154,6 +212,7 @@ class SelectResult {
       pageIndex: pageIndex ?? this.pageIndex,
       strokes: strokes ?? this.strokes,
       images: images ?? this.images,
+      orbit: orbit ?? this.orbit,
       path: path ?? this.path,
       pageIndexStart: pageIndexStart ?? this.pageIndexStart,
     );

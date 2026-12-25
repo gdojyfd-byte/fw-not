@@ -8,13 +8,28 @@ import 'package:one_dollar_unistroke_recognizer/one_dollar_unistroke_recognizer.
 import 'package:perfect_freehand/perfect_freehand.dart';
 import 'package:saber/components/canvas/_circle_stroke.dart';
 import 'package:saber/components/canvas/_rectangle_stroke.dart';
+import 'package:saber/components/canvas/live_ink_chunks.dart';
 import 'package:saber/data/extensions/list_extensions.dart';
 import 'package:saber/data/extensions/point_extensions.dart';
 import 'package:saber/data/tools/hold_geometry.dart';
+import 'package:saber/data/tools/pen_feel.dart';
 import 'package:sbn/has_size.dart';
 import 'package:sbn/tool_id.dart';
 
 class Stroke {
+  String? groupId;
+  var locked = false;
+
+  void _readSelectionFlags(Map<String, dynamic> json) {
+    if (json['fwGroup'] case final String id when id.isNotEmpty) groupId = id;
+    locked = json['fwLocked'] == true;
+  }
+
+  Map<String, dynamic> get selectionFlags => {
+    if (groupId != null) 'fwGroup': groupId,
+    if (locked) 'fwLocked': true,
+  };
+
   static final log = Logger('Stroke');
 
   @visibleForTesting
@@ -22,6 +37,7 @@ class Stroke {
   final List<PointVector> points = [];
 
   Offset get firstPosition => points.first;
+  Offset get lastPosition => points.last;
   List<Offset> get positions => List.unmodifiable(points);
   HoldGeometry? _geometry;
   HoldGeometry? get geometry => _geometry?.shift(firstPosition);
@@ -50,7 +66,16 @@ class Stroke {
 
   bool hitsGeometry(Offset position, double tolerance) {
     if (_geometry == null && editableGeometry == null) return false;
+    return hitsInk(position, tolerance);
+  }
+
+  Rect? _sampleBounds;
+  Rect get sampleBounds =>
+      _sampleBounds ??= (Path()..addPolygon(points, false)).getBounds();
+
+  bool hitsInk(Offset position, double tolerance) {
     final radius = tolerance + options.size / 2;
+    if (!sampleBounds.inflate(radius).contains(position)) return false;
     for (var i = 1; i < points.length; i++) {
       final v = position - points[i - 1], d = points[i] - points[i - 1];
       final t = d.distanceSquared == 0
@@ -124,6 +149,7 @@ class Stroke {
   void shift(Offset offset) {
     if (offset == .zero) return;
 
+    _sampleBounds = _sampleBounds?.shift(offset);
     points.shift(offset);
     _lowQualityPolygon?.shift(offset);
     _highQualityPolygon?.shift(offset);
@@ -132,6 +158,7 @@ class Stroke {
   }
 
   void markPolygonNeedsUpdating() {
+    _sampleBounds = null;
     _lowQualityPolygon = null;
     _highQualityPolygon = null;
     _lowQualityPath = null;
@@ -163,14 +190,14 @@ class Stroke {
           fileVersion: fileVersion,
           pageIndex: pageIndex,
           page: page,
-        );
+        ).._readSelectionFlags(json);
       case 'rect':
         return RectangleStroke.fromJson(
           json,
           fileVersion: fileVersion,
           pageIndex: pageIndex,
           page: page,
-        );
+        ).._readSelectionFlags(json);
       default:
         log.severe('Unknown shape: ${json['shape']}');
     }
@@ -217,14 +244,17 @@ class Stroke {
       );
     }
 
-    final stroke = Stroke(
-      color: color,
-      pressureEnabled: pressureEnabled,
-      options: options,
-      pageIndex: pageIndex,
-      page: page,
-      toolId: toolId,
-    )..points.addAll(points);
+    final stroke =
+        Stroke(
+            color: color,
+            pressureEnabled: pressureEnabled,
+            options: options,
+            pageIndex: pageIndex,
+            page: page,
+            toolId: toolId,
+          )
+          .._readSelectionFlags(json)
+          ..points.addAll(points);
     stroke._geometry = HoldGeometry.read(json['fwGeom'], stroke.points);
     stroke._invalidGeometry =
         json.containsKey('fwGeom') && stroke._geometry == null;
@@ -234,6 +264,7 @@ class Stroke {
     // these json keys should not be the same as the ones in [StrokeOptions.toJson]
     return {
       'shape': null,
+      ...selectionFlags,
       if (_geometry != null) 'fwGeom': _geometry!.toJson(),
       'p': points
           .where((point) => point.isFinite)
@@ -244,6 +275,44 @@ class Stroke {
       'pe': pressureEnabled,
       'c': color.toARGB32(),
     }..addAll(options.toJson());
+  }
+
+  InkDynamics? _dynamics;
+  LiveInkChunks? _chunks;
+  InkDynamics? get dynamics => _dynamics;
+  set dynamics(InkDynamics? value) {
+    _dynamics = value;
+    _chunks = null;
+  }
+
+  void paintLive(Canvas canvas, Paint paint) {
+    if (_dynamics?.fountain == true &&
+        _geometry == null &&
+        paint.color.a == 1 &&
+        points.length > 128 &&
+        options.streamline == 0 &&
+        !options.simulatePressure &&
+        !options.end.taperEnabled) {
+      (_chunks ??= LiveInkChunks()).draw(
+        canvas,
+        paint,
+        points,
+        options,
+        smoothPathFromPolygon,
+      );
+    } else {
+      canvas.drawPath(highQualityPath, paint);
+    }
+  }
+
+  void addSample(Offset point, double? pressure, Duration? time) {
+    final filter = dynamics;
+    if (filter == null) {
+      addPoint(point, pressure);
+      return;
+    }
+    filter.add(points, options, point, pressureEnabled ? pressure : null, time);
+    markPolygonNeedsUpdating();
   }
 
   void addPoint(Offset point, [double? pressure]) {
@@ -408,10 +477,11 @@ class Stroke {
   /// In addition, the line must be sufficiently long
   /// relative to [options.size].
   bool isStraightLine([int minLength = 5]) {
-    if (points.length < 3) return false;
+    final samples = dynamics?.raw ?? points;
+    if (samples.length < 3) return false;
 
     final recognized = recognizeUnistroke(
-      points,
+      samples,
       overrideReferenceUnistrokes: default$1Unistrokes
           .where((unistroke) => unistroke.name == DefaultUnistrokeNames.line)
           .toList(),
@@ -427,7 +497,7 @@ class Stroke {
 
   /// Bound both perpendicular error and backtracking. A narrow loop or a
   /// retraced letter can stay close to the axis without being a line.
-  bool followsLine(double tolerance) {
+  static bool followsLine(List<Offset> points, double tolerance) {
     if (points.length < 2) return false;
     final start = points.first;
     final dx = points.last.dx - start.dx;
@@ -530,7 +600,7 @@ class Stroke {
       Stroke(
           color: color,
           pressureEnabled: pressureEnabled,
-          options: options.copyWith(),
+          options: options.detached(),
           pageIndex: pageIndex,
           page: page,
           toolId: toolId,
