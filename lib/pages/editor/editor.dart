@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
@@ -34,6 +35,7 @@ import 'package:saber/components/toolbar/dock_layout.dart';
 import 'package:saber/components/toolbar/editor_bottom_sheet.dart';
 import 'package:saber/components/toolbar/editor_page_manager.dart';
 import 'package:saber/components/toolbar/floating_dock.dart';
+import 'package:saber/components/toolbar/selection_bar.dart';
 import 'package:saber/components/toolbar/toolbar.dart';
 import 'package:saber/data/editor/editor_core_info.dart';
 import 'package:saber/data/editor/editor_exporter.dart';
@@ -49,7 +51,9 @@ import 'package:saber/data/tools/_tool.dart';
 import 'package:saber/data/tools/drawing_recorder.dart';
 import 'package:saber/data/tools/eraser.dart';
 import 'package:saber/data/tools/highlighter.dart';
+import 'package:saber/data/tools/hold_geometry.dart';
 import 'package:saber/data/tools/hold_line.dart';
+import 'package:saber/data/tools/hold_recognizer.dart';
 import 'package:saber/data/tools/hold_shape_config.dart';
 import 'package:saber/data/tools/laser_pointer.dart';
 import 'package:saber/data/tools/lasso_adjustment.dart';
@@ -63,6 +67,8 @@ import 'package:saber/i18n/strings.g.dart';
 import 'package:saber/pages/home/whiteboard.dart';
 import 'package:sbn/change.dart';
 import 'package:super_clipboard/super_clipboard.dart';
+
+part 'selection_actions.dart';
 
 class const _PhotoInfo(final Uint8List bytes, final String extension);
 
@@ -865,7 +871,9 @@ class EditorState extends State<Editor> {
 
   void _checkShape(PointerDownEvent event) {
     if (_capture != null) setState(() => _capture = null);
+    if (_pasteAt != null) setState(() => _pasteAt = null);
     if (_adjustInk(event)) return;
+    if (_offerPaste(event)) return;
     if (_selectionPointer != null) {
       if (!_selectionStylus) _stopSelectionTimer();
       return;
@@ -1166,7 +1174,9 @@ class EditorState extends State<Editor> {
     }
   }
 
-  final _keepRatio = false;
+  var _keepRatio = false;
+  (int, Offset)? _pasteAt;
+  static _SelectionClip? _clip;
   void _commitSelection(SelectionSnapshot before) {
     final result = Select.currentSelect.selectResult;
     final after = SelectionSnapshot(result);
@@ -1228,6 +1238,20 @@ class EditorState extends State<Editor> {
                 press: _adjustInk,
                 release: _selectionMotion,
                 cancel: _finishAdjustment,
+              ),
+            ),
+          ),
+        if (_pasteAt case (final index, final position))
+          DockAvoider(
+            child: Material(
+              color: FloatingDock.surface,
+              borderRadius: BorderRadius.circular(22),
+              child: TextButton(
+                onPressed: () => _pasteSelection(index, position),
+                child: Text(
+                  MaterialLocalizations.of(context).pasteButtonLabel,
+                  style: const TextStyle(color: Colors.white),
+                ),
               ),
             ),
           ),
@@ -2243,6 +2267,14 @@ class EditorState extends State<Editor> {
   }
 
   Future paste() async {
+    if (_clip != null && !coreInfo.readOnly) {
+      _pasteSelection(
+        currentPageIndex,
+        coreInfo.pages[currentPageIndex].size.center(Offset.zero),
+      );
+      return;
+    }
+
     /// Maps image formats to their file extension.
     const Map<SimpleFileFormat, String> formats = {
       Formats.jpeg: '.jpeg',
@@ -2438,6 +2470,8 @@ class EditorState extends State<Editor> {
             if (mounted) setState(() {});
           },
           currentTool: currentTool,
+          action: _selectionAction,
+          ratio: _keepRatio,
           editPoints: _selectedLoop?.stroke.geometry != null
               ? _editBoundary
               : null,
@@ -2452,8 +2486,11 @@ class EditorState extends State<Editor> {
 
               const duplicationFeedbackOffset = Offset(25, -25);
 
+              final groups = <String, String>{};
               final duplicatedStrokes = strokes.map((stroke) {
-                return stroke.copy()..shift(duplicationFeedbackOffset);
+                return stroke.copy()
+                  ..groupId = _freshGroup(groups, stroke.groupId)
+                  ..shift(duplicationFeedbackOffset);
               }).toList();
 
               final duplicatedImages = images.map((image) {
@@ -2973,7 +3010,7 @@ class EditorState extends State<Editor> {
     _hintTimer?.cancel();
     DrawingRecorder.instance.cancel();
     _disarm();
-    if (_returnPen != null) Select.currentSelect.unselect();
+    if (currentTool is Select) Select.currentSelect.unselect();
     unawaited(_cleanUpAsync());
 
     DynamicMaterialApp.removeFullscreenListener(_setState);

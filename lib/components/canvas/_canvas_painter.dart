@@ -51,8 +51,18 @@ class CanvasPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final canvasRect = Offset.zero & size;
 
-    _drawHighlighterStrokes(canvas, canvasRect);
-    _drawNonHighlighterStrokes(canvas);
+    if (strokes.any((s) => s.layer != null)) {
+      for (final s in strokes) {
+        if (s.toolId == .highlighter) {
+          _drawHighlighterStrokes(canvas, canvasRect, [s]);
+        } else {
+          _drawNonHighlighterStrokes(canvas, [s]);
+        }
+      }
+    } else {
+      _drawHighlighterStrokes(canvas, canvasRect, strokes);
+      _drawNonHighlighterStrokes(canvas, strokes);
+    }
     // Keep idle pages and exports on the original, single paint pass.
     if (currentStroke == null) paintOverlay(canvas, size);
   }
@@ -82,7 +92,11 @@ class CanvasPainter extends CustomPainter {
         currentScale != oldDelegate.currentScale;
   }
 
-  void _drawHighlighterStrokes(Canvas canvas, Rect canvasRect) {
+  void _drawHighlighterStrokes(
+    Canvas canvas,
+    Rect canvasRect,
+    List<Stroke> strokes,
+  ) {
     final layerPaint = Paint()
       ..blendMode = invert ? BlendMode.lighten : BlendMode.darken
       ..color = Colors.white.withAlpha(Highlighter.alpha);
@@ -109,7 +123,7 @@ class CanvasPainter extends CustomPainter {
     if (needToRestoreCanvasLayer) canvas.restore();
   }
 
-  void _drawNonHighlighterStrokes(Canvas canvas) {
+  void _drawNonHighlighterStrokes(Canvas canvas, List<Stroke> strokes) {
     late final paint = Paint();
 
     for (final stroke in strokes) {

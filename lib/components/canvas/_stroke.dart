@@ -17,16 +17,19 @@ import 'package:sbn/has_size.dart';
 import 'package:sbn/tool_id.dart';
 
 class Stroke {
+  int? layer;
   String? groupId;
   var locked = false;
 
   void _readSelectionFlags(Map<String, dynamic> json) {
     if (json['fwGroup'] case final String id when id.isNotEmpty) groupId = id;
+    if (json['fwZ'] case final int z) layer = z;
     locked = json['fwLocked'] == true;
   }
 
   Map<String, dynamic> get selectionFlags => {
     if (groupId != null) 'fwGroup': groupId,
+    if (layer != null) 'fwZ': layer,
     if (locked) 'fwLocked': true,
   };
 
@@ -102,6 +105,9 @@ class Stroke {
       ..addAll(snapshot.points);
     _geometry = snapshot._geometry;
     options
+      ..thinning = snapshot.options.thinning
+      ..simulatePressure = snapshot.options.simulatePressure
+      ..isComplete = snapshot.options.isComplete
       ..smoothing = snapshot.options.smoothing
       ..streamline = snapshot.options.streamline
       ..start = snapshot.options.start

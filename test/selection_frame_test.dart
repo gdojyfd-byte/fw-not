@@ -7,9 +7,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/canvas/_stroke.dart';
 import 'package:saber/data/editor/page.dart';
 import 'package:saber/data/flavor_config.dart';
+import 'package:saber/data/tools/eraser.dart';
 import 'package:saber/data/tools/hold_geometry.dart';
 import 'package:saber/data/tools/select.dart';
 import 'package:saber/data/tools/selection_transform.dart';
+import 'package:saber/i18n/strings.g.dart';
 import 'package:saber/pages/editor/editor.dart';
 
 import 'planet_lasso_test.dart' show mark, open;
@@ -153,5 +155,82 @@ void main() {
       editor.redo();
     }
     expect(ink.firstPosition, last);
+  });
+  testGoldens('menu grouping, order, lock, clipboard and history', (
+    tester,
+  ) async {
+    final editor = await open(tester);
+    final page = editor.coreInfo.pages.first;
+    final box = page.renderBox!;
+    final center = box.globalToLocal(tester.getCenter(find.byType(Editor)));
+    Stroke line(double y) =>
+        mark(page, [center + Offset(-32, y), center + Offset(32, y)]);
+    final a = line(0), b = line(14), other = line(50);
+    page.strokes.addAll([a, b, other]);
+    editor.currentTool = Select.currentSelect;
+    final select = Select.currentSelect;
+    select.selectResult = SelectResult(
+      pageIndex: 0,
+      pageIndexStart: 0,
+      strokes: [a, b],
+      images: [],
+      path: Path()..addRect(a.sampleBounds.inflate(10)),
+    );
+    select.doneSelecting = true;
+    tester.element(find.byType(Editor)).markNeedsBuild();
+    await tester.pumpAndSettle();
+    final l = t.editor.fwSelection;
+    Future<void> more(String label) async {
+      await tester.tap(find.byTooltip(l.more));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text(label));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+    }
+
+    await more(l.group);
+    expect(a.groupId, isNotNull);
+    expect(b.groupId, a.groupId);
+    await more(l.front);
+    expect(page.strokes, [other, a, b]);
+    final reload = EditorPage(
+      strokes: [
+        for (final ink in page.strokes.reversed)
+          Stroke.fromJson(
+            ink.toJson(),
+            fileVersion: 13,
+            pageIndex: 0,
+            page: page,
+          ),
+      ],
+    )..sortStrokes();
+    expect(reload.strokes.first.layer, 1);
+    expect(reload.strokes.last.groupId, a.groupId);
+    await more(l.lock);
+    expect(a.locked && b.locked, isTrue);
+    expect(
+      Eraser(size: 60).checkForOverlappingStrokes(center, [a, b]),
+      isEmpty,
+    );
+    await tester.tap(find.text(l.unlock));
+    await tester.pumpAndSettle();
+    expect(a.locked, isFalse);
+    await more(l.copy);
+    await editor.paste();
+    await tester.pumpAndSettle();
+    expect(page.strokes.length, 5);
+    expect(page.strokes.last.groupId, isNot(a.groupId));
+    editor.undo();
+    expect(page.strokes.length, 3);
+    editor.undo();
+    expect(a.locked, isTrue);
+    editor.undo();
+    expect(a.locked, isFalse);
+    editor.undo();
+    expect(page.strokes, [a, b, other]);
+    editor.undo();
+    expect(a.groupId, isNull);
+    await tester.pumpAndSettle();
   });
 }

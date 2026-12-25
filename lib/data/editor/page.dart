@@ -197,6 +197,8 @@ class EditorPage extends ChangeNotifier implements HasSize {
 
   /// Compares two strokes by pen type, then highlighter color.
   static int compareStrokes(Stroke a, Stroke b) {
+    if (a.layer != null || b.layer != null)
+      return (a.layer ?? 0).compareTo(b.layer ?? 0);
     final penTypeComparison = a.toolId.id.compareTo(b.toolId.id);
     if (penTypeComparison != 0) return penTypeComparison;
     if (a.toolId != .highlighter) return 0;

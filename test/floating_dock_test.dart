@@ -166,6 +166,8 @@ void main() {
   ) async {
     await open(tester);
     final old = stows.accentColor.value;
+    final previousTool = stows.lastTool.value;
+    addTearDown(() => stows.lastTool.value = previousTool);
     stows.accentColor.value = const Color(0xff100522);
     addTearDown(() => stows.accentColor.value = old);
     final button = find.byTooltip(t.editor.toolbar.select);

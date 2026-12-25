@@ -43,6 +43,8 @@ class Toolbar extends StatefulWidget {
     required this.pickPhoto,
     required this.paste,
     this.editPoints,
+    required this.action,
+    required this.ratio,
     required this.duplicateSelection,
     required this.deleteSelection,
     required this.exportAsSba,
@@ -74,6 +76,8 @@ class Toolbar extends StatefulWidget {
   final VoidCallback paste;
 
   final VoidCallback? editPoints;
+  final void Function(SelectionAction, num?) action;
+  final bool ratio;
   final VoidCallback duplicateSelection;
   final VoidCallback deleteSelection;
 
@@ -400,13 +404,13 @@ class _ToolbarState extends State<Toolbar> {
             getTool: () => Pencil.currentPencil,
             setTool: widget.setTool,
           ),
-          .select => SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: SelectionBar(
-              editPoints: widget.editPoints,
-              duplicateSelection: widget.duplicateSelection,
-              deleteSelection: widget.deleteSelection,
-            ),
+          .select => SelectionBar(
+            key: ObjectKey(Select.currentSelect.selectResult),
+            editPoints: widget.editPoints,
+            duplicateSelection: widget.duplicateSelection,
+            deleteSelection: widget.deleteSelection,
+            action: widget.action,
+            ratio: widget.ratio,
           ),
         };
       },
