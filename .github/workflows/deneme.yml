@@ -47,7 +47,7 @@ jobs:
           export JAVA_HOME="$JAVA_HOME_25_X64"
           export ANDROID_NDK="$ANDROID_HOME/ndk/29.0.14206865"
           export ANDROID_NDK_HOME="$ANDROID_NDK" ANDROID_NDK_ROOT="$ANDROID_NDK"
-          flutter build apk --release --build-number="$GITHUB_RUN_NUMBER" --build-name="1.0.$GITHUB_RUN_NUMBER"
+          flutter build apk --release --dart-define=UPDATE_CHECK="false" --build-number="$GITHUB_RUN_NUMBER" --build-name="1.0.$GITHUB_RUN_NUMBER"
       - uses: actions/upload-artifact@v7
         with:
           name: intermediate-apk
@@ -116,7 +116,7 @@ jobs:
           no-save-caches: true
       - shell: bash
         run: ./patches/pre/remove_permission_handler.sh
-      - run: flutter build windows --release
+      - run: flutter build windows --release --dart-define=UPDATE_CHECK="false"
       - run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath Saber-Deneme-Windows.zip
       - uses: actions/upload-artifact@v7
         with:
