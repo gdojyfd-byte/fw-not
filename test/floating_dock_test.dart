@@ -123,6 +123,8 @@ void main() {
     await open(tester);
     await tester.tap(find.byTooltip(Pen.currentPen.name));
     await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip(t.editor.fwSelection.allSettings));
+    await tester.pumpAndSettle();
     tester.view.physicalSize = const Size(420, 460);
     await tester.pumpAndSettle();
     final editor = tester.state<EditorState>(find.byType(Editor));
@@ -249,7 +251,7 @@ void main() {
     for (final anchor in DockPosition.values) {
       stows.editorDock.value = anchor.name;
       await tester.pumpAndSettle();
-      await tester.tap(button);
+      await tester.tap(find.byTooltip(t.editor.fwSelection.allSettings));
       await tester.pumpAndSettle();
       final rect = tester.getRect(settings), target = tester.getCenter(button);
       expect(rect.overlaps(tester.getRect(dock)), isFalse);
@@ -300,6 +302,93 @@ void main() {
       expect(settings, findsNothing);
     }
   });
+  testWidgets(
+    'quick tools follow the dock, change a slot and never ink the page',
+    (tester) async {
+      await open(tester);
+      final editor = tester.state<EditorState>(find.byType(Editor));
+      final pen = Pen.currentPen;
+      final page = editor.coreInfo.pages.first;
+      final tool = find.byTooltip(pen.name);
+      final quick = find.byKey(const ValueKey('fw-quick'));
+      final slot = stows.quickWidths[pen.toolId]!.first;
+      final original = slot.value,
+          size = pen.options.size,
+          pattern = pen.pattern;
+      addTearDown(() {
+        slot.value = original;
+        pen.options.size = size;
+        pen.pattern = pattern;
+      });
+      Future<void> press(Finder target) async {
+        await tester.tap(target, kind: .stylus);
+        await tester.pumpAndSettle();
+      }
+
+      await press(tool);
+      for (final view in [const Size(360, 480), const Size(1280, 800)]) {
+        tester.view.physicalSize = view;
+        for (final pos in DockPosition.values.take(4)) {
+          stows.editorDock.value = pos.name;
+          await tester.pumpAndSettle();
+          final r = tester.getRect(quick), main = tester.getRect(dock);
+          expect(r.intersect(Offset.zero & view), r);
+          expect(r.overlaps(main), isFalse);
+          expect(
+            (main.center.dx - r.center.dx) * pos.alignment.x +
+                (main.center.dy - r.center.dy) * pos.alignment.y,
+            greaterThan(0),
+          );
+        }
+      }
+      await press(find.byTooltip(t.editor.fwSelection.lineStyle));
+      expect(find.text(t.editor.fwSelection.mixed), findsOneWidget);
+      await press(find.text(t.editor.fwSelection.mixed));
+      expect(pen.pattern.name, 'mixed');
+      final width = find.byKey(const ValueKey('quick-width-0'));
+      await press(width);
+      expect(pen.options.size, original);
+      await tester.longPress(width);
+      await tester.pumpAndSettle();
+      await press(find.byType(Slider));
+      expect(slot.value, isNot(original));
+      expect(pen.options.size, slot.value);
+      await press(
+        find.byTooltip(
+          MaterialLocalizations.of(tester.element(find.byType(Editor)))
+              .closeButtonLabel,
+        ),
+      );
+      await press(tool);
+      expect(quick, findsNothing);
+      await press(tool);
+      expect(quick, findsOneWidget);
+      await press(find.byKey(const ValueKey('quick-width-1')));
+      await press(width);
+      expect(pen.options.size, slot.value);
+      expect(page.strokes, isEmpty);
+      stows.editorDock.value = 'down';
+      await tester.pumpAndSettle();
+      final end = tester.getCenter(find.byKey(const ValueKey('quick-width-1')));
+      final start = end - const Offset(0, 130);
+      final stylus = await tester.startGesture(start, kind: .stylus);
+      for (var i = 1; i <= 13; i++) {
+        await stylus.moveTo(Offset.lerp(start, end, i / 13)!);
+        await tester.pump(const Duration(milliseconds: 8));
+      }
+      await stylus.up();
+      await tester.pumpAndSettle();
+      expect(page.strokes, hasLength(1));
+      expect(page.strokes.single.pattern, pen.pattern);
+      expect(
+        (page.renderBox!.localToGlobal(page.strokes.single.lastPosition) - end)
+            .distance,
+        lessThan(2),
+      );
+      expect(pen.options.size, slot.value);
+    },
+  );
+
   testWidgets('reduced motion places the dock immediately', (tester) async {
     await open(tester, reduce: true);
     final g = await tester.startGesture(tester.getCenter(grip), kind: .mouse);
@@ -330,6 +419,8 @@ void main() {
       }
 
       await tester.tap(find.byTooltip(Pen.currentPen.name));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip(t.editor.fwSelection.allSettings));
       await tester.pumpAndSettle();
       for (final menu in [pen, colors]) {
         for (final size in [

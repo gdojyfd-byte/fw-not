@@ -299,6 +299,19 @@ class Stows {
     ToolId.highlighter,
     ToolId.shapePen,
   ];
+  final quickWidths = {
+    for (final id in pens)
+      id: [
+        for (var i = 0; i < 3; i++)
+          PlainStow(
+            'quickWidth.${id.id}.$i',
+            id == ToolId.highlighter
+                ? [20.0, 50.0, 80.0][i]
+                : [2.0, 5.0, 9.0][i],
+            volatile: !_isOnMainIsolate,
+          ),
+      ],
+  };
   final linePatterns = {
     for (final id in [ToolId.fountainPen, ToolId.ballpointPen])
       id: PlainStow(
@@ -342,6 +355,8 @@ class Stows {
       fluidWriting.waitUntilRead(),
       _feelMigrated.waitUntilRead(),
       lastFountainPenOptions.waitUntilRead(),
+      for (final slots in quickWidths.values)
+        for (final slot in slots) slot.waitUntilRead(),
       for (final pref in linePatterns.values) pref.waitUntilRead(),
       for (final pref in penCursors.values) pref.waitUntilRead(),
       for (final pref in penFeels.values) pref.waitUntilRead(),
