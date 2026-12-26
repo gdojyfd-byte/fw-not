@@ -9,12 +9,15 @@ import 'package:saber/components/home/home_layout_button.dart';
 import 'package:saber/components/home/sort_button.dart';
 import 'package:saber/components/navbar/responsive_navbar.dart';
 import 'package:saber/data/codecs/base64_codec.dart';
+import 'package:saber/data/editor/dock_position.dart';
 import 'package:saber/data/editor/recent_colors.dart';
 import 'package:saber/data/flavor_config.dart';
 import 'package:saber/data/quota.dart';
 import 'package:saber/data/sentry/sentry_consent.dart';
 import 'package:saber/data/tools/highlighter.dart';
 import 'package:saber/data/tools/pen.dart';
+import 'package:saber/data/tools/pen_cursor.dart';
+import 'package:saber/data/tools/pen_feel.dart';
 import 'package:sbn/canvas_background_pattern.dart';
 import 'package:sbn/tool_id.dart';
 import 'package:stow/stow.dart';
@@ -127,6 +130,22 @@ class Stows {
     codec: const EnumCodec(AxisDirection.values),
     volatile: !_isOnMainIsolate,
   );
+  // An empty key means the old alignment has never been imported. Keep
+  // the old key intact for Saber and store names independent of enum order.
+  final editorDock = PlainStow('editorDock', '', volatile: !_isOnMainIsolate);
+
+  Future<void> loadEditorDock() async {
+    await Future.wait([
+      editorToolbarAlignment.waitUntilRead(),
+      editorDock.waitUntilRead(),
+    ]);
+    if (editorDock.value.isEmpty) {
+      editorDock.value = editorToolbarAlignment.value.name;
+    }
+  }
+
+  DockPosition get dockPosition => DockPosition.fromName(editorDock.value);
+
   final editorToolbarShowInFullscreen = PlainStow(
     'editorToolbarShowInFullscreen',
     true,
@@ -164,6 +183,34 @@ class Stows {
   );
   final holdToStraighten = PlainStow(
     'holdToStraighten',
+    true,
+    volatile: !_isOnMainIsolate,
+  );
+  final lassoRect = PlainStow('lassoRect', false, volatile: !_isOnMainIsolate);
+  final lassoLocked = PlainStow(
+    'lassoLocked',
+    false,
+    volatile: !_isOnMainIsolate,
+  );
+  final lassoCapture = PlainStow(
+    'lassoCapture',
+    false,
+    volatile: !_isOnMainIsolate,
+  );
+  final lassoTypes = PlainStow('lassoTypes', 31, volatile: !_isOnMainIsolate);
+  final lassoTouch = PlainStow('lassoTouch', true, volatile: !_isOnMainIsolate);
+  final circleSelect = PlainStow(
+    'circleSelect',
+    true,
+    volatile: !_isOnMainIsolate,
+  );
+  final lassoHints = PlainStow(
+    'lassoHints',
+    false,
+    volatile: !_isOnMainIsolate,
+  );
+  final circleErase = PlainStow(
+    'circleErase',
     true,
     volatile: !_isOnMainIsolate,
   );
@@ -245,6 +292,61 @@ class Stows {
   );
   static StrokeOptions _strokeOptionsFromJson(Object json) =>
       StrokeOptions.fromJson(json as Map<String, dynamic>);
+  static const pens = [
+    ToolId.fountainPen,
+    ToolId.ballpointPen,
+    ToolId.pencil,
+    ToolId.highlighter,
+    ToolId.shapePen,
+  ];
+  final penCursors = {
+    for (final id in pens)
+      id: PlainStow.json(
+        'cursor.${id.id}',
+        const PenCursor(),
+        fromJson: PenCursor.fromJson,
+        volatile: !_isOnMainIsolate,
+      ),
+  };
+  final fluidWriting = PlainStow(
+    'fluidWriting',
+    true,
+    volatile: !_isOnMainIsolate,
+  );
+  final penFeels = {
+    for (final id in pens)
+      id: PlainStow.json(
+        'feel.${id.id}',
+        id == ToolId.fountainPen ? PenFeel.natural : PenFeel.original,
+        fromJson: id == ToolId.fountainPen
+            ? PenFeel.readFountain
+            : PenFeel.fromJson,
+        volatile: !_isOnMainIsolate,
+      ),
+  };
+  final _feelMigrated = PlainStow(
+    'fountainFeelV1',
+    false,
+    volatile: !_isOnMainIsolate,
+  );
+  Future<void> loadPenFeels() async {
+    await Future.wait([
+      fluidWriting.waitUntilRead(),
+      _feelMigrated.waitUntilRead(),
+      lastFountainPenOptions.waitUntilRead(),
+      for (final pref in penCursors.values) pref.waitUntilRead(),
+      for (final pref in penFeels.values) pref.waitUntilRead(),
+    ]);
+    if (_feelMigrated.value) return;
+    // The original options (including the user's width) stay intact. Only
+    // the input filter is enabled for untouched fountain presets.
+    penFeels[ToolId.fountainPen]!.value = PenFeel.migrate(
+      lastFountainPenOptions.value,
+      Pen.defaultOptions,
+    );
+    _feelMigrated.value = true;
+  }
+
   final lastFountainPenOptions = PlainStow.json(
         'lastFountainPenProperties',
         Pen.fountainPenOptions,

@@ -64,6 +64,21 @@ class EditorHistory {
     return _past.last;
   }
 
+  /// Paint order may group ink by color or tool. Only additions in the
+  /// active history establish when the pen last wrote on this page.
+  Stroke? lastInk(EditorPage page, Expando<bool> dots) {
+    for (final change in _past.reversed) {
+      if (change is! HistoricAdd) continue;
+      for (final stroke in change.strokes.reversed) {
+        if (stroke.page == page &&
+            dots[stroke] != true &&
+            page.strokes.contains(stroke))
+          return stroke;
+      }
+    }
+    return null;
+  }
+
   /// Allows you to see the last item in the [_future] stack
   /// without removing it.
   ///
@@ -284,4 +299,12 @@ class const HistoricReshape({
   @override
   HistoricReshape reverse() =>
       .new(stroke: stroke, before: after, after: before);
+}
+
+class const HistoricSelection({
+  required final VoidCallback restore,
+  required final VoidCallback replay,
+}) extends Historic {
+  @override
+  HistoricSelection reverse() => .new(restore: replay, replay: restore);
 }

@@ -6,6 +6,7 @@ import 'package:saber/data/editor/page.dart';
 import 'package:saber/data/prefs.dart';
 import 'package:saber/data/tools/_tool.dart';
 import 'package:saber/data/tools/highlighter.dart';
+import 'package:saber/data/tools/pen_feel.dart';
 import 'package:saber/data/tools/pencil.dart';
 import 'package:saber/i18n/strings.g.dart';
 import 'package:sbn/tool_id.dart';
@@ -60,6 +61,7 @@ class Pen extends Tool {
   static const ballpointPenIcon = FontAwesomeIcons.pen;
 
   static Stroke? currentStroke;
+  final _stylusPace = WritingPace(), _pointerPace = WritingPace();
   Color color;
   bool pressureEnabled;
   StrokeOptions options;
@@ -79,21 +81,41 @@ class Pen extends Tool {
     Offset position,
     EditorPage page,
     int pageIndex,
-    double? pressure,
-  ) {
+    double? pressure, {
+    Duration? time,
+    double scale = 1,
+    bool stylus = false,
+  }) {
+    final fluid = stylus && stows.fluidWriting.value;
     currentStroke = Stroke(
       color: color,
       pressureEnabled: pressureEnabled,
-      options: options.copyWith(isComplete: false),
+      options: options.detached(
+        // Use the same raw endpoint and curved outline before and after lift.
+        complete: fluid && toolId == .ballpointPen,
+      ),
       pageIndex: pageIndex,
       page: page,
       toolId: toolId,
     );
-    onDragUpdate(position, pressure);
+    final feel = stows.penFeels[toolId]?.value;
+    if (feel != null && feel.active) {
+      currentStroke!
+        ..dynamics = InkDynamics(
+          feel,
+          toolId == .fountainPen,
+          scale,
+          fluid: fluid,
+          pace: pressure == null ? _pointerPace : _stylusPace,
+        )
+        ..addSample(position, pressure, time);
+    } else {
+      onDragUpdate(position, pressure);
+    }
   }
 
-  void onDragUpdate(Offset position, double? pressure) {
-    currentStroke?.addPoint(position, pressure);
+  void onDragUpdate(Offset position, double? pressure, [Duration? time]) {
+    currentStroke?.addSample(position, pressure, time);
   }
 
   Stroke? onDragEnd() {
@@ -101,7 +123,9 @@ class Pen extends Tool {
     currentStroke = null;
     if (stroke == null) return null;
 
+    if (stroke.geometry == null) stroke.dynamics?.finish(stroke.options);
     return stroke
+      ..dynamics = null
       ..options.isComplete = true
       ..markPolygonNeedsUpdating();
   }
@@ -113,12 +137,12 @@ class Pen extends Tool {
   /// (i.e. [StrokeOptions.toJson] does not include default values.)
   static final defaultOptions = StrokeOptions(size: 5);
 
-  static StrokeOptions get fountainPenOptions => defaultOptions.copyWith();
-  static StrokeOptions get ballpointPenOptions => defaultOptions.copyWith();
+  static StrokeOptions get fountainPenOptions => defaultOptions.detached();
+  static StrokeOptions get ballpointPenOptions => defaultOptions.detached();
   static StrokeOptions get shapePenOptions =>
-      defaultOptions.copyWith(smoothing: 0, streamline: 0);
+      defaultOptions.detached().copyWith(smoothing: 0, streamline: 0);
   static StrokeOptions get highlighterOptions =>
-      defaultOptions.copyWith(size: 50);
+      defaultOptions.detached().copyWith(size: 50);
   static StrokeOptions get pencilOptions => defaultOptions.copyWith(
     streamline: 0.1,
     start: StrokeEndOptions.start(taperEnabled: true, customTaper: 1),

@@ -47,8 +47,8 @@ class ShapePen extends Pen {
   }
 
   @override
-  void onDragUpdate(Offset position, double? pressure) {
-    super.onDragUpdate(position, pressure);
+  void onDragUpdate(Offset position, double? pressure, [Duration? time]) {
+    super.onDragUpdate(position, pressure, time);
 
     final isPreviewEnabled = debounceDuration < const Duration(hours: 1);
     final isTimerActive = _detectShapeDebouncer?.isActive ?? false;

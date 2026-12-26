@@ -4,6 +4,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/theming/adaptive_alert_dialog.dart';
 import 'package:saber/components/toolbar/color_option.dart';
+import 'package:saber/components/toolbar/fw_panel.dart';
 import 'package:saber/data/extensions/color_extensions.dart';
 import 'package:saber/data/prefs.dart';
 import 'package:saber/i18n/strings.g.dart';
@@ -13,13 +14,13 @@ typedef NamedColor = ({String name, Color color});
 class ColorBar extends StatefulWidget {
   const new({
     super.key,
-    required this.axis,
+    required this.close,
     required this.setColor,
     required this.currentColor,
     required this.invert,
   });
 
-  final Axis axis;
+  final VoidCallback close;
   final ValueChanged<Color> setColor;
   final Color? currentColor;
   final bool invert;
@@ -154,8 +155,6 @@ class _ColorBarState extends State<ColorBar> {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = ColorScheme.of(context);
-
     final children = <Widget>[
       // pinned colors
       if (stows.pinnedColors.value.isNotEmpty) ...[
@@ -175,10 +174,7 @@ class _ColorBarState extends State<ColorBar> {
                 color: Color(int.parse(colorString))
                     .withInversion(widget.invert),
                 shape: .circle,
-                border: Border.all(
-                  color: colorScheme.onSurface.withValues(alpha: 0.2),
-                  width: 1,
-                ),
+                border: Border.all(color: FwPanelTheme.line, width: 1),
               ),
             ),
           ),
@@ -201,10 +197,7 @@ class _ColorBarState extends State<ColorBar> {
             decoration: BoxDecoration(
               color: Color(int.parse(colorString)).withInversion(widget.invert),
               shape: .circle,
-              border: Border.all(
-                color: colorScheme.onSurface.withValues(alpha: 0.2),
-                width: 1,
-              ),
+              border: Border.all(color: FwPanelTheme.line, width: 1),
             ),
           ),
         ),
@@ -225,10 +218,7 @@ class _ColorBarState extends State<ColorBar> {
             decoration: BoxDecoration(
               color: Colors.transparent,
               shape: .circle,
-              border: Border.all(
-                color: colorScheme.onSurface.withValues(alpha: 0.2),
-                width: 1,
-              ),
+              border: Border.all(color: FwPanelTheme.line, width: 1),
             ),
           ),
         ),
@@ -262,22 +252,36 @@ class _ColorBarState extends State<ColorBar> {
             decoration: BoxDecoration(
               color: namedColor.color.withInversion(widget.invert),
               shape: .circle,
-              border: Border.all(
-                color: colorScheme.onSurface.withValues(alpha: 0.2),
-                width: 1,
-              ),
+              border: Border.all(color: FwPanelTheme.line, width: 1),
             ),
           ),
         ),
     ];
 
-    return Center(
-      child: Padding(
-        padding: const .all(8),
-        child: SingleChildScrollView(
-          scrollDirection: widget.axis,
-          child: Flex(direction: widget.axis, children: children),
-        ),
+    final color = widget.currentColor?.withInversion(widget.invert);
+    return FwPanel(
+      title: t.editor.fwSelection.color,
+      close: widget.close,
+      preview: color == null
+          ? null
+          : FwPreview(
+              ink: color,
+              child: Center(
+                child: Container(
+                  height: 10,
+                  width: 132,
+                  margin: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    borderRadius: FwPanelTheme.inset,
+                    color: color,
+                  ),
+                ),
+              ),
+            ),
+      child: Wrap(
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: children,
       ),
     );
   }
