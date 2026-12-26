@@ -73,25 +73,33 @@ class Select extends Tool {
     selectResult.path.close();
     doneSelecting = true;
 
-    for (int i = 0; i < strokes.length; i++) {
-      final stroke = strokes[i];
-      final percentInside = polygonPercentInside(
-        selectResult.path,
-        stroke.lowQualityPolygon,
-      );
-      if (percentInside > minPercentInside) {
-        selectResult.strokes.add(stroke);
-      }
-    }
-
-    for (int i = 0; i < images.length; i++) {
-      final image = images[i];
-      final percentInside = rectPercentInside(selectResult.path, image.dstRect);
-      if (percentInside >= minPercentInside) {
-        selectResult.images.add(image);
-      }
-    }
+    selectResult = inside(
+      selectResult.path,
+      selectResult.pageIndex,
+      strokes,
+      images,
+    );
   }
+
+  static SelectResult inside(
+    Path path,
+    int pageIndex,
+    Iterable<Stroke> strokes,
+    Iterable<EditorImage> images,
+  ) => SelectResult(
+    pageIndex: pageIndex,
+    pageIndexStart: pageIndex,
+    path: path,
+    strokes: [
+      for (final s in strokes)
+        if (polygonPercentInside(path, s.lowQualityPolygon) > minPercentInside)
+          s,
+    ],
+    images: [
+      for (final image in images)
+        if (rectPercentInside(path, image.dstRect) >= minPercentInside) image,
+    ],
+  );
 
   static double rectPercentInside(Path selection, Rect rect) {
     const int gridSize = 5;
@@ -128,6 +136,7 @@ class SelectResult {
   int pageIndex;
   final List<Stroke> strokes;
   final List<EditorImage> images;
+  final bool orbit;
   Path path;
   int? pageIndexStart;
 
@@ -135,6 +144,7 @@ class SelectResult {
     required this.pageIndex,
     required this.strokes,
     required this.images,
+    this.orbit = false,
     required this.path,
     required this.pageIndexStart,
   });
@@ -147,6 +157,7 @@ class SelectResult {
     int? pageIndex,
     List<Stroke>? strokes,
     List<EditorImage>? images,
+    bool? orbit,
     Path? path,
     int? pageIndexStart,
   }) {
@@ -154,6 +165,7 @@ class SelectResult {
       pageIndex: pageIndex ?? this.pageIndex,
       strokes: strokes ?? this.strokes,
       images: images ?? this.images,
+      orbit: orbit ?? this.orbit,
       path: path ?? this.path,
       pageIndexStart: pageIndexStart ?? this.pageIndexStart,
     );

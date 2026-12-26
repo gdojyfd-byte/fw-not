@@ -728,6 +728,21 @@ class Translations$settings$prefLabels$en {
 	/// en: 'Hold to draw shapes'
 	String get holdShapes => 'Hold to draw shapes';
 
+	/// en: 'Circle to select'
+	String get circleSelect => 'Circle to select';
+
+	/// en: 'Drawing recorder (preview)'
+	String get drawingRecorder => 'Drawing recorder (preview)';
+
+	/// en: 'Share recording'
+	String get shareRecording => 'Share recording';
+
+	/// en: 'Recognition hints'
+	String get lassoHints => 'Recognition hints';
+
+	/// en: 'Strike through a circle to erase'
+	String get circleErase => 'Strike through a circle to erase';
+
 	/// en: 'Hold to edit shapes'
 	String get editShapes => 'Hold to edit shapes';
 
@@ -748,6 +763,12 @@ class Translations$settings$prefDescriptions$en {
 	final Translations _root; // ignore: unused_field
 
 	// Translations
+
+	/// en: 'Only the last 20 strokes are kept in memory, including position, time and pressure. Turning this off or closing the app clears the recording.'
+	String get drawingRecorder => 'Only the last 20 strokes are kept in memory, including position, time and pressure. Turning this off or closing the app clears the recording.';
+
+	/// en: 'Draw a stroke first.'
+	String get emptyRecording => 'Draw a stroke first.';
 
 	/// en: 'Increases legibility for users with low vision'
 	String get hyperlegibleFont => 'Increases legibility for users with low vision';
@@ -1145,6 +1166,51 @@ class Translations$editor$penOptions$en {
 
 	/// en: 'Size'
 	String get size => 'Size';
+
+	/// en: 'Natural'
+	String get natural => 'Natural';
+
+	/// en: 'Fountain'
+	String get fountain => 'Fountain';
+
+	/// en: 'Tip sharpness'
+	String get sharpness => 'Tip sharpness';
+
+	/// en: 'Liveliness'
+	String get liveliness => 'Liveliness';
+
+	/// en: 'Pressure sensitivity'
+	String get sensitivity => 'Pressure sensitivity';
+
+	/// en: 'Stroke stabilization'
+	String get stability => 'Stroke stabilization';
+
+	/// en: 'Reset to defaults'
+	String get reset => 'Reset to defaults';
+
+	/// en: 'Draw and hold'
+	String get drawHold => 'Draw and hold';
+
+	/// en: 'Cursor'
+	String get cursor => 'Cursor';
+
+	/// en: 'Match pen'
+	String get matchPen => 'Match pen';
+
+	/// en: 'Fixed'
+	String get fixed => 'Fixed';
+
+	/// en: 'Diameter'
+	String get diameter => 'Diameter';
+
+	/// en: 'Black'
+	String get cursorBlack => 'Black';
+
+	/// en: 'Pen color'
+	String get inkColor => 'Pen color';
+
+	/// en: 'Opacity'
+	String get opacity => 'Opacity';
 }
 
 // Path: editor.colors
@@ -1268,6 +1334,33 @@ class Translations$editor$selectionBar$en {
 	final Translations _root; // ignore: unused_field
 
 	// Translations
+
+	/// en: 'Edit points'
+	String get editPoints => 'Edit points';
+
+	/// en: 'Circle did not close'
+	String get lassoOpen => 'Circle did not close';
+
+	/// en: 'Circle too small'
+	String get lassoSmall => 'Circle too small';
+
+	/// en: 'Pen moved'
+	String get lassoMoved => 'Pen moved';
+
+	/// en: 'No content'
+	String get lassoEmpty => 'No content';
+
+	/// en: 'Line too curved'
+	String get lassoCurved => 'Line too curved';
+
+	/// en: 'Line did not extend past the circle'
+	String get lassoShort => 'Line did not extend past the circle';
+
+	/// en: '8 seconds elapsed'
+	String get lassoLate => '8 seconds elapsed';
+
+	/// en: 'Content deleted'
+	String get erased => 'Content deleted';
 
 	/// en: 'Delete'
 	String get delete => 'Delete';
