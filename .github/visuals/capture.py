@@ -19,6 +19,7 @@ LABELS = {"write": "Yazma", "shape": "Şekil", "select": "Kementle seçme", "mov
 NO_CHANGE = "Kayıt bu değişikliği gösteremedi"
 UNRELATED = "Kayıt atlandı. Değişen dosyalar için uygun senaryo yok."
 FAILED = "Görüntü alınamadı. Çekim tamamlanamadı."
+STALE_HEAD = "PR ucu değişti. Güncel sürüm için çekimi yeniden başlatın."
 RULES = [
     ("menu", r"pen_modal|ink_preview|pen_menu|pen_feel|line_choices"),
     ("toolbar", r"dock|color_bar|color_option|toolbar_button|fw_panel|size_picker"),
@@ -54,33 +55,45 @@ def scenarios(paths):
     return list(dict.fromkeys(priority + found))[:2]
 
 
-def require(ok):
+class Rejected(ValueError):
+    """Only fixed messages from the trusted driver may reach the run summary."""
+
+
+def require(ok, reason="Çekim doğrulanamadı."):
     if not ok:
-        raise ValueError("Capture validation failed")
+        raise Rejected(reason)
 
 
 def validate(event, pull, number, main):
     def same(repo):
         return repo["id"] == ID and repo["full_name"] == REPO
 
-    require(same(event["repository"]) and event["repository"]["default_branch"] == "main")
-    require(pull["number"] == number and pull["state"] == "open")
+    require(same(event["repository"]) and event["repository"]["default_branch"] == "main",
+            "Çalışma deposu veya varsayılan dal geçersiz.")
+    require(pull["number"] == number and pull["state"] == "open", "İstenen PR açık değil veya numarası eşleşmiyor.")
     base, head = pull["base"], pull["head"]
-    require(same(base["repo"]) and same(head["repo"]) and base["ref"] == "main" and base["sha"] == main)
-    require(head["ref"] != "main" and re.fullmatch("[0-9a-f]{40}", head["sha"]))
+    require(same(base["repo"]) and same(head["repo"]), "PR dalları FW Notes deposunda olmalı.")
+    require(base["ref"] == "main" and head["ref"] != "main", "PR başka bir daldan main dalına açılmalı.")
+    # GitHub snapshots base.sha independently for the PR and the triggering run.
+    # Only the checked-out main and the verified PR tip define the comparison.
+    require(re.fullmatch("[0-9a-f]{40}", main) and re.fullmatch("[0-9a-f]{40}", head["sha"]),
+            "Çekim için geçerli bir sürüm bulunamadı.")
     if "workflow_run" in event:
         run = event["workflow_run"]
-        link, = run["pull_requests"]
+        require(len(run["pull_requests"]) == 1, "Test çalışması tek bir PR ile eşleşmeli.")
+        link = run["pull_requests"][0]
         require(event["action"] == "requested" and run["event"] == "pull_request"
                 and run["path"] == ".github/workflows/tests.yml" and same(run["head_repository"])
-                and same(run["repository"]) and link["number"] == number
-                and run["head_sha"] == head["sha"] and run["head_branch"] == head["ref"])
+                and same(run["repository"]) and link["number"] == number,
+                "Test çalışması bu depo ve PR ile eşleşmiyor.")
         for key in ("head", "base"):
-            require(link[key]["repo"]["id"] == ID and link[key]["sha"] == pull[key]["sha"]
-                    and link[key]["ref"] == pull[key]["ref"])
+            require(link[key]["repo"]["id"] == ID and link[key]["ref"] == pull[key]["ref"],
+                    "Test çalışmasındaki depo veya dal PR ile eşleşmiyor.")
+        require(run["head_sha"] == link["head"]["sha"] == head["sha"]
+                and run["head_branch"] == head["ref"], STALE_HEAD)
     else:
         require(event["ref"] == "refs/heads/main" and event["inputs"]["pr"] == str(number)
-                and event["sender"]["login"] == "gdojyfd-byte")
+                and event["sender"]["login"] == "gdojyfd-byte", "Elle başlatma isteği doğrulanamadı.")
     return head["sha"]
 
 
@@ -91,16 +104,35 @@ def git(*args):
 def resolve():
     event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
     number = int(os.environ["PR"])
-    require(number > 0 and os.environ["GITHUB_REF"] == "refs/heads/main")
-    require(os.environ["GITHUB_EVENT_NAME"] == ("workflow_run" if "workflow_run" in event else "workflow_dispatch"))
+    require(number > 0 and os.environ["GITHUB_REF"] == "refs/heads/main",
+            "Çekim main dalında geçerli bir PR numarasıyla başlatılmalı.")
+    require(os.environ["GITHUB_EVENT_NAME"] == ("workflow_run" if "workflow_run" in event else "workflow_dispatch"),
+            "Çekimi başlatan olay doğrulanamadı.")
     main = git("rev-parse", "HEAD")
-    require(main == os.environ["GITHUB_SHA"])
+    require(main == os.environ["GITHUB_SHA"], "Çekim için seçilen main sürümü doğrulanamadı.")
     with urlopen(f"https://api.github.com/repos/{REPO}/pulls/{number}", timeout=15) as response:
         head = validate(event, json.load(response), number, main)
-    subprocess.run(["git", "fetch", "--no-tags", "origin", f"refs/pull/{number}/head"], check=True)
-    require(git("rev-parse", "FETCH_HEAD") == head)
+    subprocess.run(["git", "fetch", "--no-tags", "origin", f"refs/pull/{number}/head"], check=True,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    require(git("rev-parse", "FETCH_HEAD") == head, STALE_HEAD)
     base = git("merge-base", main, head)
     return base, head
+
+
+def checked_resolve(expected_head=None):
+    try:
+        base, head = resolve()
+        if expected_head is not None:
+            require(head == expected_head, STALE_HEAD)
+        return base, head
+    except Rejected as exc:
+        reason = str(exc)
+    except Exception:
+        reason = "PR bilgileri veya Git geçmişi doğrulanamadı."
+    with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
+        print(reason, file=out)
+    print("::error::" + reason)
+    raise SystemExit(1)
 
 
 def docker(args, timeout, stdin=None):
@@ -272,10 +304,8 @@ def package(before, after, scenes, output):
 
 
 def main():
-    base, head = resolve()
+    base, head = checked_resolve()
     root = Path(os.environ["RUNNER_TEMP"])
-    with open(os.environ["GITHUB_OUTPUT"], "a") as out:
-        print(f"head={head}", file=out)
     scenes = scenarios(git("diff", "--name-only", "-z", base, head).split("\0"))
     result = UNRELATED
     if scenes:
@@ -296,13 +326,15 @@ def main():
                            flutter / "bin/cache/artifacts/engine/linux-x64")
                 result = package(work/"before-frames", work/"after-frames", scenes, work)
                 if not result:
-                    require(resolve() == (base, head))
+                    checked_resolve(expected_head=head)
                     (work/"record").rename(root/"record")
                     (work/"images").rename(root/"images")
                     with open(os.environ["GITHUB_OUTPUT"], "a") as out:
                         print("video=yes", file=out)
         except Exception:
             result = FAILED
+    with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+        print(f"head={head}", file=out)
     if result:
         (root/"images").mkdir()
         (root/"images/visual-failure.txt").write_text(result)
