@@ -275,7 +275,9 @@ class CanvasPainter extends CustomPainter {
     // draw dashed stroke
     canvas.drawPath(
       dashPath(
-        currentSelection!.path,
+        // Close a paint-only copy. The next sample must still extend the
+        // original freehand contour from its last point.
+        Path.from(currentSelection!.path)..close(),
         dashArray: CircularIntervalList([10, 10]),
       ),
       Paint()
