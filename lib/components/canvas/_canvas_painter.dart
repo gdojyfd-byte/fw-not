@@ -139,11 +139,7 @@ class CanvasPainter extends CustomPainter {
     for (final stroke in strokes) {
       if (stroke.toolId == .highlighter) continue;
 
-      var color = stroke.color.withInversion(invert);
-      if (currentSelection?.strokes.contains(stroke) ?? false) {
-        color = Color.lerp(color, primaryColor, 0.5)!;
-      }
-
+      final color = stroke.color.withInversion(invert);
       paint.color = color;
       paint.shader = null;
       paint.maskFilter = null;

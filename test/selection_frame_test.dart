@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:golden_screenshot/golden_screenshot.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/canvas/_stroke.dart';
+import 'package:saber/components/editor/selection_frame.dart';
 import 'package:saber/data/editor/page.dart';
 import 'package:saber/data/editor/selection_image.dart';
 import 'package:saber/data/flavor_config.dart';
@@ -97,10 +98,9 @@ void main() {
     final page = editor.coreInfo.pages.first;
     final screen = tester.getCenter(find.byType(Editor));
     final box = page.renderBox!;
-    final center = box.globalToLocal(screen);
     final ink = mark(page, [
-      center - const Offset(32, 14),
-      center + const Offset(32, 14),
+      box.globalToLocal(screen - const Offset(85, 75)),
+      box.globalToLocal(screen + const Offset(85, 75)),
     ]);
     page.strokes.add(ink);
     final select = Select.currentSelect;
@@ -158,6 +158,87 @@ void main() {
     }
     expect(ink.firstPosition, last);
   });
+  testGoldens('tiny ink keeps four handles and a draggable center', (
+    tester,
+  ) async {
+    final editor = await open(tester);
+    final page = editor.coreInfo.pages.first;
+    final box = page.renderBox!;
+    final center = box.globalToLocal(tester.getCenter(find.byType(Editor)));
+    final stroke = mark(page, [center, center + const Offset(2, 2)]);
+    page.strokes.add(stroke);
+    final select = Select.currentSelect;
+    editor.currentTool = select;
+    select.selectResult = SelectResult(
+      pageIndex: 0,
+      pageIndexStart: 0,
+      strokes: [stroke],
+      images: [],
+      path: Path()..addRect(stroke.sampleBounds),
+    );
+    select.doneSelecting = true;
+    tester.element(find.byType(Editor)).markNeedsBuild();
+    await tester.pumpAndSettle();
+    final frame = find.byKey(const ValueKey('selection-null'));
+    expect(tester.getSize(frame).longestSide, lessThan(30));
+    expect(
+      find.byKey(ValueKey('selection-${Alignment.topCenter}')),
+      findsNothing,
+    );
+    final corner = find.byKey(ValueKey('selection-${Alignment.topLeft}'));
+    expect(tester.getSize(corner), const Size.square(44));
+    final first = box.localToGlobal(stroke.firstPosition);
+    final gesture = await tester.startGesture(
+      tester.getCenter(frame),
+      kind: .stylus,
+    );
+    await gesture.moveBy(const Offset(36, 0));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 110));
+    expect(
+      find.byTooltip(t.editor.fwSelection.more).hitTestable(),
+      findsNothing,
+    );
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(
+      find.byTooltip(t.editor.fwSelection.more).hitTestable(),
+      findsOneWidget,
+    );
+    expect(
+      box.localToGlobal(stroke.firstPosition).dx,
+      closeTo(first.dx + 36, .01),
+    );
+    final initial = tester.getSize(frame);
+    await tester.drag(corner, const Offset(-15, -15));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(frame).width, greaterThan(initial.width));
+    final viewport =
+        tester.widget<SelectionFrame>(find.byType(SelectionFrame)).viewport
+            as TransformationController;
+    final more = find.byTooltip(t.editor.fwSelection.more);
+    for (final zoom in [false, true]) {
+      final old = tester.getCenter(more);
+      for (var step = 0; step < 4; step++) {
+        final next = viewport.value.clone();
+        if (zoom) {
+          next.scaleByDouble(1.02, 1.02, 1, 1);
+        } else {
+          next.translateByDouble(0, -10, 0, 1);
+        }
+        viewport.value = next;
+        await tester.pump(const Duration(milliseconds: 40));
+        expect(more.hitTestable(), findsNothing);
+      }
+      await tester.pumpAndSettle();
+      expect(more.hitTestable(), findsOneWidget);
+      expect(tester.getCenter(more), isNot(old));
+    }
+    await tester.pump(
+      const Duration(seconds: 5),
+    ); // Expire the canvas HUD timer.
+  });
+
   testGoldens('menu grouping, order, lock, clipboard and history', (
     tester,
   ) async {

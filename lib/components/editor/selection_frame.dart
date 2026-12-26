@@ -136,15 +136,10 @@ class _SelectionFrameState extends State<SelectionFrame> {
       final overlay = context.findRenderObject()! as RenderBox;
       Offset local(Offset p) => overlay.globalToLocal(box.localToGlobal(p));
       final ink = widget.result.bounds;
-      final r = Rect.fromPoints(
+      final frame = Rect.fromPoints(
         local(ink.topLeft),
         local(ink.bottomRight),
-      ).inflate(14);
-      final frame = Rect.fromCenter(
-        center: r.center,
-        width: max(100, r.width),
-        height: max(100, r.height),
-      );
+      ).inflate(6);
       final pageRect = Rect.fromPoints(
         box.globalToLocal(overlay.localToGlobal(frame.topLeft)),
         box.globalToLocal(overlay.localToGlobal(frame.bottomRight)),
@@ -163,15 +158,60 @@ class _SelectionFrameState extends State<SelectionFrame> {
             : null,
       );
       const color = FloatingDock.purple;
+      final handles = <Alignment, Rect>{
+        if (!widget.result.locked)
+          for (final h in [
+            Alignment.topLeft,
+            Alignment.topRight,
+            Alignment.bottomLeft,
+            Alignment.bottomRight,
+            if (frame.width >= 88 && frame.height >= 44) ...[
+              Alignment.topCenter,
+              Alignment.bottomCenter,
+            ],
+            if (frame.height >= 88 && frame.width >= 44) ...[
+              Alignment.centerLeft,
+              Alignment.centerRight,
+            ],
+          ])
+            h: Rect.fromCenter(
+              center: h.withinRect(frame),
+              width: 44,
+              height: 44,
+            ),
+        if (!widget.result.locked && layout.rotation != null)
+          rotate: layout.rotation!,
+      };
+      void press(PointerDownEvent e) {
+        final p = e.localPosition;
+        Alignment? nearest;
+        // In overlapping 44px targets, reserve the ink for moving and
+        // choose the closest visible handle around the perimeter.
+        if (!frame.deflate(4).contains(p)) {
+          var distance = double.infinity;
+          for (final entry in handles.entries) {
+            if (!entry.value.contains(p)) continue;
+            final d = (entry.value.center - p).distanceSquared;
+            if (d < distance) {
+              distance = d;
+              nearest = entry.key;
+            }
+          }
+        }
+        begin(e, nearest, pageRect);
+      }
+
       Widget target(Alignment? h, Widget child) => Listener(
         key: ValueKey('selection-$h'),
         behavior: HitTestBehavior.opaque,
-        onPointerDown: (e) => begin(e, h, pageRect),
-        onPointerMove: move,
-        onPointerUp: finish,
-        onPointerCancel: finish,
         child: child,
       );
+      bool edge(Alignment h) => h != rotate && (h.x == 0 || h.y == 0);
+      double dot(Alignment h) => h == rotate
+          ? 30
+          : edge(h)
+          ? 7
+          : 10;
       return Stack(
         children: [
           TweenAnimationBuilder<double>(
@@ -181,57 +221,46 @@ class _SelectionFrameState extends State<SelectionFrame> {
                 : const Duration(milliseconds: 160),
             builder: (context, value, child) =>
                 Opacity(opacity: value, child: child),
-            child: Stack(
-              children: [
-                Positioned.fromRect(
-                  rect: frame,
-                  child: target(
-                    null,
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          width: 1.6,
-                          color: FloatingDock.lavender,
+            child: Listener(
+              onPointerDown: press,
+              onPointerMove: move,
+              onPointerUp: finish,
+              onPointerCancel: finish,
+              child: Stack(
+                children: [
+                  Positioned.fromRect(
+                    rect: frame,
+                    child: target(
+                      null,
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(5),
+                          border: Border.all(width: 1.2, color: color),
                         ),
-                        color: const Color(0x147c5cff),
-                        boxShadow: const [
-                          BoxShadow(color: Color(0x227c5cff), blurRadius: 16),
-                        ],
                       ),
                     ),
                   ),
-                ),
-                if (!widget.result.locked)
-                  for (final h in [
-                    Alignment.topLeft,
-                    Alignment.topCenter,
-                    Alignment.topRight,
-                    Alignment.centerLeft,
-                    Alignment.centerRight,
-                    Alignment.bottomLeft,
-                    Alignment.bottomCenter,
-                    Alignment.bottomRight,
-                    if (widget.result.canRotate) rotate,
-                  ])
-                    Positioned.fromRect(
-                      rect: Rect.fromCenter(
-                        center: h == rotate
-                            ? frame.topCenter - const Offset(0, 46)
-                            : h.withinRect(frame),
-                        width: 44,
-                        height: 44,
-                      ),
+                  for (final h in handles.keys)
+                    Positioned(
+                      left: handles[h]!.left,
+                      top: handles[h]!.top,
+                      width: 44,
+                      height: 44,
                       child: target(
                         h,
                         Center(
                           child: Container(
-                            width: h == rotate ? 30 : 14,
-                            height: h == rotate ? 30 : 14,
+                            width: dot(h),
+                            height: dot(h),
                             decoration: BoxDecoration(
                               color: h == rotate ? color : Colors.white,
                               shape: BoxShape.circle,
-                              border: Border.all(width: 3, color: color),
+                              border: Border.all(
+                                width: edge(h) ? 1.2 : 2,
+                                color: edge(h)
+                                    ? color.withValues(alpha: .58)
+                                    : color,
+                              ),
                             ),
                             child: h == rotate
                                 ? const Center(
@@ -249,19 +278,20 @@ class _SelectionFrameState extends State<SelectionFrame> {
                         ),
                       ),
                     ),
-                if (changed && handle == rotate)
-                  Positioned(
-                    left: frame.center.dx + 26,
-                    top: frame.top - 60,
-                    child: Material(
-                      color: FloatingDock.surface,
-                      child: Text(
-                        '${(rotation * 180 / pi).round()}°',
-                        style: const TextStyle(color: Colors.white),
+                  if (changed && handle == rotate)
+                    Positioned(
+                      left: frame.center.dx + 26,
+                      top: frame.top - 60,
+                      child: Material(
+                        color: FloatingDock.surface,
+                        child: Text(
+                          '${(rotation * 180 / pi).round()}°',
+                          style: const TextStyle(color: Colors.white),
+                        ),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
           Positioned.fill(
