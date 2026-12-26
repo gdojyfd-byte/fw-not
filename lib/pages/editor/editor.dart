@@ -55,6 +55,7 @@ import 'package:saber/data/tools/hold_geometry.dart';
 import 'package:saber/data/tools/hold_line.dart';
 import 'package:saber/data/tools/hold_recognizer.dart';
 import 'package:saber/data/tools/hold_shape_config.dart';
+import 'package:saber/data/tools/ink_pattern.dart';
 import 'package:saber/data/tools/laser_pointer.dart';
 import 'package:saber/data/tools/lasso_adjustment.dart';
 import 'package:saber/data/tools/pen.dart';

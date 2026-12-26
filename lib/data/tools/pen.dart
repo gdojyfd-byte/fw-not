@@ -6,6 +6,7 @@ import 'package:saber/data/editor/page.dart';
 import 'package:saber/data/prefs.dart';
 import 'package:saber/data/tools/_tool.dart';
 import 'package:saber/data/tools/highlighter.dart';
+import 'package:saber/data/tools/ink_pattern.dart';
 import 'package:saber/data/tools/pen_feel.dart';
 import 'package:saber/data/tools/pencil.dart';
 import 'package:saber/i18n/strings.g.dart';
@@ -47,6 +48,10 @@ class Pen extends Tool {
       pressureEnabled = false,
       color = Color(stows.lastBallpointPenColor.value),
       toolId = .ballpointPen;
+
+  InkPattern get pattern => InkPattern.read(stows.linePatterns[toolId]?.value);
+  set pattern(InkPattern value) =>
+      stows.linePatterns[toolId]?.value = value.name;
 
   final String name;
   final double sizeMin, sizeMax, sizeStep;
@@ -97,7 +102,7 @@ class Pen extends Tool {
       pageIndex: pageIndex,
       page: page,
       toolId: toolId,
-    );
+    )..pattern = pattern;
     final feel = stows.penFeels[toolId]?.value;
     if (feel != null && feel.active) {
       currentStroke!

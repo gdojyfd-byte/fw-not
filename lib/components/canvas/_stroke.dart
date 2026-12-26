@@ -9,14 +9,31 @@ import 'package:perfect_freehand/perfect_freehand.dart';
 import 'package:saber/components/canvas/_circle_stroke.dart';
 import 'package:saber/components/canvas/_rectangle_stroke.dart';
 import 'package:saber/components/canvas/live_ink_chunks.dart';
+import 'package:saber/components/canvas/pattern_trace.dart';
 import 'package:saber/data/extensions/list_extensions.dart';
 import 'package:saber/data/extensions/point_extensions.dart';
 import 'package:saber/data/tools/hold_geometry.dart';
+import 'package:saber/data/tools/ink_pattern.dart';
 import 'package:saber/data/tools/pen_feel.dart';
 import 'package:sbn/has_size.dart';
 import 'package:sbn/tool_id.dart';
 
 class Stroke {
+  InkPattern _pattern = InkPattern.solid;
+  PatternTrace? _trace;
+  InkPattern get pattern => _pattern;
+  set pattern(InkPattern value) {
+    if (_pattern == value || !InkPattern.supports(toolId)) return;
+    _pattern = value;
+    _trace = null;
+  }
+
+  void paintPattern(Canvas canvas, Paint paint) {
+    if (_trace?.width != options.size)
+      _trace = PatternTrace(pattern, options.size);
+    _trace!.paint(canvas, paint, points, options);
+  }
+
   int? layer;
   String? groupId;
   var locked = false;
@@ -103,6 +120,7 @@ class Stroke {
     points
       ..clear()
       ..addAll(snapshot.points);
+    pattern = snapshot.pattern;
     _geometry = snapshot._geometry;
     options
       ..thinning = snapshot.options.thinning
@@ -165,6 +183,7 @@ class Stroke {
     if (offset == .zero) return;
 
     _sampleBounds = _sampleBounds?.shift(offset);
+    _trace = null;
     points.shift(offset);
     _lowQualityPolygon?.shift(offset);
     _highQualityPolygon?.shift(offset);
@@ -173,6 +192,11 @@ class Stroke {
   }
 
   void markPolygonNeedsUpdating() {
+    _trace = null;
+    _invalidateOutline();
+  }
+
+  void _invalidateOutline() {
     _sampleBounds = null;
     _lowQualityPolygon = null;
     _highQualityPolygon = null;
@@ -301,6 +325,7 @@ class Stroke {
   }
 
   void paintLive(Canvas canvas, Paint paint) {
+    if (pattern != .solid) return paintPattern(canvas, paint);
     if (_dynamics?.fountain == true &&
         _geometry == null &&
         paint.color.a == 1 &&
@@ -327,7 +352,8 @@ class Stroke {
       return;
     }
     filter.add(points, options, point, pressureEnabled ? pressure : null, time);
-    markPolygonNeedsUpdating();
+    _trace?.append();
+    _invalidateOutline();
   }
 
   void addPoint(Offset point, [double? pressure]) {
@@ -339,7 +365,8 @@ class Stroke {
 
     _geometry = null;
     points.add(PointVector(point.dx, point.dy, pressure));
-    markPolygonNeedsUpdating();
+    _trace?.append();
+    _invalidateOutline();
   }
 
   void addPoints(List<Offset> points) {
@@ -366,7 +393,7 @@ class Stroke {
   ///
   /// This function does not change [_polygonNeedsUpdating].
   void optimisePoints({double thresholdMultiplier = _optimisePointsThreshold}) {
-    if (_geometry != null || points.length <= 3) return;
+    if (pattern != .solid || _geometry != null || points.length <= 3) return;
 
     final minDistance = options.size * thresholdMultiplier;
 
@@ -392,7 +419,10 @@ class Stroke {
       options.simulatePressure = false;
     }
     final rememberSimulatedPressure =
-        quality == .high && options.simulatePressure && options.isComplete;
+        pattern == .solid &&
+        quality == .high &&
+        options.simulatePressure &&
+        options.isComplete;
 
     final polygon = getStroke(
       skipPoints(points, quality.N),
@@ -620,6 +650,7 @@ class Stroke {
           page: page,
           toolId: toolId,
         )
+        ..pattern = pattern
         ..points.addAll(points)
         .._invalidGeometry = _invalidGeometry
         .._geometry = _geometry;

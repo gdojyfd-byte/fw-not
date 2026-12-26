@@ -299,6 +299,14 @@ class Stows {
     ToolId.highlighter,
     ToolId.shapePen,
   ];
+  final linePatterns = {
+    for (final id in [ToolId.fountainPen, ToolId.ballpointPen])
+      id: PlainStow(
+        'linePattern.${id.id}',
+        'solid',
+        volatile: !_isOnMainIsolate,
+      ),
+  };
   final penCursors = {
     for (final id in pens)
       id: PlainStow.json(
@@ -334,6 +342,7 @@ class Stows {
       fluidWriting.waitUntilRead(),
       _feelMigrated.waitUntilRead(),
       lastFountainPenOptions.waitUntilRead(),
+      for (final pref in linePatterns.values) pref.waitUntilRead(),
       for (final pref in penCursors.values) pref.waitUntilRead(),
       for (final pref in penFeels.values) pref.waitUntilRead(),
     ]);

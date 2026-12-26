@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 import 'package:perfect_freehand/perfect_freehand.dart';
 import 'package:saber/components/canvas/_stroke.dart';
+import 'package:saber/components/canvas/pattern_trace.dart';
 import 'package:saber/data/tools/pen.dart';
 import 'package:saber/data/tools/pen_feel.dart';
 
@@ -38,6 +39,16 @@ class InkPreview extends CustomPainter {
       }
     }
     if (feel.active) ink.finish(options);
+    if (pen.pattern != .solid) {
+      canvas.save();
+      canvas.scale(scale);
+      canvas.drawPath(
+        PatternTrace.path(samples, options, pen.pattern),
+        Paint()..color = pen.color,
+      );
+      canvas.restore();
+      return;
+    }
     final outline = getStroke(samples, options: options);
     if (outline.isEmpty) return;
     canvas.save();

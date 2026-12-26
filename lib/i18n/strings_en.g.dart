@@ -1457,6 +1457,14 @@ class Translations$editor$fwSelection$en {
 	String get copied => 'Copied';
 
 	/// en: 'Shape not recognized'
+	String get lineStyle => 'Line style';
+	String get solid => 'Solid';
+	String get dotted => 'Dotted';
+	String get longDash => 'Long dash';
+	String get shortDash => 'Short dash';
+	String get dashDot => 'Dash and dot';
+	String get mixed => 'Mixed dashes';
+	String get allSettings => 'All settings';
 	String get noShape => 'Shape not recognized';
 }
 

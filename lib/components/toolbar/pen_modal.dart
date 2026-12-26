@@ -4,8 +4,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/editor/pen_cursor_region.dart';
 import 'package:saber/components/toolbar/fw_panel.dart';
 import 'package:saber/components/toolbar/ink_preview.dart';
+import 'package:saber/components/toolbar/line_choices.dart';
 import 'package:saber/data/prefs.dart';
 import 'package:saber/data/tools/highlighter.dart';
+import 'package:saber/data/tools/ink_pattern.dart';
 import 'package:saber/data/tools/pen.dart';
 import 'package:saber/data/tools/pen_cursor.dart';
 import 'package:saber/data/tools/pen_feel.dart';
@@ -124,6 +126,14 @@ class _PenModalState<T extends Pen> extends State<PenModal<T>> {
                     ),
                 ],
               ),
+            ),
+          if (InkPattern.supports(pen.toolId))
+            LineChoices(
+              selected: pen.pattern,
+              onSelect: (style) {
+                setState(() => pen.pattern = style);
+                widget.setTool(pen);
+              },
             ),
           _slider(
             labels.size,

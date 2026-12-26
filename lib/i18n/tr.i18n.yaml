@@ -395,6 +395,14 @@ editor:
     locked: Kilitli öğeler yalnızca kopyalanabilir veya açılabilir.
     failed: İşlem tamamlanamadı
     copied: Kopyalandı
+    lineStyle: Çizgi türü
+    solid: Düz
+    dotted: Noktalı
+    longDash: Uzun kesik
+    shortDash: Kısa kesik
+    dashDot: Nokta ve çizgi
+    mixed: Karışık kesik
+    allSettings: Tüm ayarlar
     noShape: Şekil tanınamadı
   selectionBar:
     editPoints: Noktaları düzenle
