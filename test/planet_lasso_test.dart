@@ -787,6 +787,46 @@ void main() {
       expect(planet, findsNothing);
     },
   );
+  for (final delay in [50, 200, 500, 1000]) {
+    testGoldens('fresh loop accepts stylus after $delay ms', (tester) async {
+      final editor = await open(tester);
+      final page = editor.coreInfo.pages.first;
+      final c = tester.getCenter(find.byType(Editor));
+      final points = oval(c, 70);
+      await drawPen(tester, segment(c, c + const Offset(18, 0)));
+      final ink = page.strokes.single;
+      for (final distance in [20, 0, 8, 13]) {
+        await drawPen(tester, points);
+        if (distance == 13) await drawPen(tester, [c + const Offset(105, 50)]);
+        await tester.pump(Duration(milliseconds: delay));
+        final g = await tester.startGesture(
+          points.first + Offset(distance.toDouble(), 0),
+          kind: .stylus,
+        );
+        await tester.pump(const Duration(milliseconds: 199));
+        expect(planet, findsNothing);
+        await tester.pump(const Duration(milliseconds: 1));
+        expect(planet, distance == 20 ? findsNothing : findsOneWidget);
+        await tester.pump(const Duration(milliseconds: 299));
+        expect(editor.currentTool, isA<Pen>());
+        await tester.pump(const Duration(milliseconds: 1));
+        await g.up();
+        await tester.pumpAndSettle();
+        if (distance == 20) {
+          expect(editor.currentTool, isA<Pen>());
+          expect(page.strokes, hasLength(3));
+          editor.undo();
+        } else {
+          expect(Select.currentSelect.selectResult.strokes, [ink]);
+          editor.undo();
+        }
+        if (distance == 13) editor.undo();
+        editor.undo();
+        await tester.pumpAndSettle();
+        expect(page.strokes, [ink]);
+      }
+    });
+  }
   testGoldens(
     '799 ms after writing and reloaded boundaries keep ordinary pen input',
     (tester) async {
@@ -798,11 +838,19 @@ void main() {
       final inner = page.strokes.single;
       await drawPen(tester, points);
       final boundary = page.strokes.singleWhere((s) => s != inner);
+      // After writing a word, the preceding loop loses its exception.
+      await drawPen(tester, [
+        c,
+        c + const Offset(8, -14),
+        c + const Offset(15, 0),
+        c + const Offset(22, -12),
+      ]);
       await tester.pump(const Duration(milliseconds: 799));
       await drawPen(tester, [points.first], wait: 550);
-      expect(page.strokes, hasLength(3));
+      expect(page.strokes, hasLength(4));
       expect(editor.currentTool, isA<Pen>());
       expect(planet, findsNothing);
+      editor.undo();
       editor.undo();
       final loaded = Stroke.fromJson(
         boundary.toJson(),

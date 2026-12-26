@@ -45,6 +45,7 @@ class PlanetLoop {
   static const undoDuration = Duration(seconds: 4);
   static const outside = 3.0;
   static const penRadius = 8.0;
+  static const freshRadius = 14.0;
   static const touchRadius = 16.0;
   static const writingPause = Duration(milliseconds: 800);
   static const previewDelay = Duration(milliseconds: 200);

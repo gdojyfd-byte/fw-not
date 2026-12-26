@@ -576,6 +576,7 @@ class EditorState extends State<Editor> {
   // Only a newly finished freehand stroke can earn this flag. History
   // restores the same instance. A copy or a loaded note has no flag.
   final _lassos = Expando<bool>();
+  final _penDots = Expando<bool>();
   Duration? _orbitDown;
   static const _tapLimit = Duration(milliseconds: 150);
 
@@ -712,8 +713,10 @@ class EditorState extends State<Editor> {
         (previous == loop.stroke || _incidentalDots.contains(previous)) &&
         page.strokes.contains(loop.stroke);
     history.recordChange(HistoricAdd(strokes: [stroke], images: []));
-    if (pending &&
-        stroke.sampleBounds.longestSide * scale <= PlanetLoop.dotSize) {
+    final dot =
+        pen && stroke.sampleBounds.longestSide * scale <= PlanetLoop.dotSize;
+    if (dot) _penDots[stroke] = true;
+    if (pending && dot) {
       // Save the dot as normal ink. It must neither arm an empty circle nor
       // extend the time window, and it is not part of the pending deletion.
       _incidentalDots.add(stroke);
@@ -899,13 +902,12 @@ class EditorState extends State<Editor> {
     }
     // Keep ordinary writing live, including a pause on an editable edge.
     final up = _penUp;
-    if (up != null) {
-      final elapsed = event.timeStamp - up;
-      if (elapsed > Duration.zero
-          ? elapsed < PlanetLoop.writingPause
-          : _writingPause?.isActive == true)
-        return;
-    }
+    final elapsed = up == null ? Duration.zero : event.timeStamp - up;
+    final writing =
+        up != null &&
+        (elapsed > Duration.zero
+            ? elapsed < PlanetLoop.writingPause
+            : _writingPause?.isActive == true);
     if (_consumedHold ||
         Pen.currentStroke != null ||
         _shape != null ||
@@ -922,15 +924,29 @@ class EditorState extends State<Editor> {
     final local = box.globalToLocal(event.position);
     final scale = box.getTransformTo(null).approxScale;
     final touch = event.kind == .touch;
-    final tolerance =
-        (touch ? PlanetLoop.touchRadius : PlanetLoop.penRadius) / scale;
+    final last = stows.circleSelect.value
+        ? history.lastInk(page, _penDots)
+        : null;
+    final fresh = last != null && _lassos[last] == true ? last : null;
+    if (writing && fresh == null) return;
     PlanetLoop? orbit;
     Stroke? target;
-    for (final stroke in page.strokes.reversed) {
+    for (final stroke in writing ? [fresh!] : page.strokes.reversed) {
       if (stroke.locked) continue;
       final shape = stows.editShapes.value && stroke.editableGeometry != null;
       final candidate = stows.circleSelect.value && _lassos[stroke] == true;
-      if ((!shape && !candidate) || !stroke.hitsInk(local, tolerance)) continue;
+      if (!shape && !candidate) continue;
+      // hitsInk includes half the width. Measure the fresh loop's 14 px
+      // from the path so thick nibs do not trigger distant holds.
+      final tolerance = touch
+          ? PlanetLoop.touchRadius / scale
+          : stroke == fresh
+          ? math.max(
+              0.0,
+              PlanetLoop.freshRadius / scale - stroke.options.size / 2,
+            )
+          : PlanetLoop.penRadius / scale;
+      if (!stroke.hitsInk(local, tolerance)) continue;
       if (shape) {
         target = stroke;
         break;
