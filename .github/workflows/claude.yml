@@ -1,0 +1,87 @@
+# fallweiss-plan-protocol-v1
+# fallweiss-area-branch-v1
+# fallweiss-custom-agents-v1
+name: Claude
+run-name: >-
+  ${{ github.repository_id == '1511178973' && github.actor == 'gdojyfd-byte' &&
+  github.event.issue.user.login == 'gdojyfd-byte' &&
+  ((github.event_name == 'issue_comment' && github.event.comment.user.login == 'gdojyfd-byte' &&
+  startsWith(github.event.comment.body, '@claude ')) ||
+  (github.event_name == 'issues' && contains(github.event.issue.body, '@claude Yalnız plan hazırla.'))) &&
+  format('FallWeiss Claude {0}-{1}', github.event.issue.pull_request && 'pr' || 'issue',
+  github.event.issue.number) || 'Claude · tetiklenmedi' }}
+
+on:
+  issues:
+    types: [opened]
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+jobs:
+  validate:
+    if: >-
+      github.repository == 'gdojyfd-byte/fw-not' && github.repository_id == '1511178973' &&
+      github.ref == 'refs/heads/main' && github.actor == 'gdojyfd-byte' &&
+      github.triggering_actor == 'gdojyfd-byte' && github.event.issue.user.login == 'gdojyfd-byte' &&
+      ((github.event_name == 'issues' && contains(github.event.issue.body, '@claude Yalnız plan hazırla.')) ||
+       (github.event_name == 'issue_comment' && github.event.comment.user.login == 'gdojyfd-byte' &&
+        startsWith(github.event.comment.body, '@claude ')))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      mode: ${{ steps.check.outputs.mode }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: .github/notes
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -ISB .github/notes validate
+
+  claude:
+    needs: validate
+    if: needs.validate.outputs.mode != ''
+    environment: claude
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    concurrency:
+      group: notes-${{ github.event.issue.number }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: adil192/setup-flutter-submodule@v3
+        if: needs.validate.outputs.mode != 'plan'
+        with:
+          flutter-path: submodules/flutter
+          no-save-caches: true
+      - name: Sabit Claude Code sürümünü doğrula
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL --max-time 180 https://registry.npmjs.org/@anthropic-ai/claude-code-linux-x64/-/claude-code-linux-x64-2.1.348.tgz -o cli.tgz
+          test "$(openssl dgst -sha512 -binary cli.tgz | openssl base64 -A)" = 'Iv4CYqkqq2qW5HaucNXZxc+iww//KiZqpgjoKRm/uT4NcXxSGJAdCUE5t2MCar7K9L5N+UuRb3G+L3Awvea9qQ=='
+          tar xzf cli.tgz package/claude
+      - name: İşi yeniden doğrula ve yalnız kendi dalına kaydet
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          BASH_DEFAULT_TIMEOUT_MS: '1200000'
+          BASH_MAX_TIMEOUT_MS: '1200000'
+          CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1'
+          EXPECTED_MODE: ${{ needs.validate.outputs.mode }}
+        run: python3 -ISB .github/notes run
