@@ -570,6 +570,8 @@ class EditorState extends State<Editor> {
   Timer? _orbitPreview;
   Timer? _writingPause;
   Duration? _penUp;
+  PointerDownEvent? _penContact;
+  Duration? _inkDuration;
 
   // Only a newly finished freehand stroke can earn this flag. History
   // restores the same instance. A copy or a loaded note has no flag.
@@ -732,6 +734,7 @@ class EditorState extends State<Editor> {
         issue = loop.cutIssue(
           stroke.geometry != null ? stroke.positions : raw ?? stroke.positions,
           scale,
+          duration: _inkDuration,
         );
       }
       if (issue == null) {
@@ -866,6 +869,10 @@ class EditorState extends State<Editor> {
   }
 
   void _checkShape(PointerDownEvent event) {
+    if (currentTool is Pen && Pen.currentStroke == null) {
+      _penContact = event;
+      _inkDuration = null;
+    }
     if (_capture != null) setState(() => _capture = null);
     if (_pasteAt != null) setState(() => _pasteAt = null);
     if (_adjustInk(event)) return;
@@ -979,6 +986,34 @@ class EditorState extends State<Editor> {
   }
 
   void _selectionMotion(PointerEvent event) {
+    final down = _penContact;
+    if (down != null &&
+        event.pointer == down.pointer &&
+        event is! PointerMoveEvent) {
+      _penContact = null;
+      final index = dragPageIndex;
+      if (event is PointerUpEvent &&
+          currentTool is Pen &&
+          Pen.currentStroke != null &&
+          index != null) {
+        _inkDuration = event.timeStamp - down.timeStamp;
+        // ScaleGestureRecognizer drops the lifted pointer before dispatching
+        // onEnd. Deliver its final position through the normal pen pipeline
+        // while the stroke is still live, without duplicating a final move.
+        final box = coreInfo.pages[index].renderBox;
+        if (box != null &&
+            box.attached &&
+            box.globalToLocal(event.position) != previousPosition) {
+          onDrawUpdate(
+            ScaleUpdateDetails(
+              focalPoint: event.position,
+              sourceTimeStamp: event.timeStamp,
+              pointerCount: 1,
+            ),
+          );
+        }
+      }
+    }
     if (event is PointerUpEvent &&
         (event.kind == .stylus || event.kind == .invertedStylus)) {
       _penUp = event.timeStamp;
@@ -1483,6 +1518,21 @@ class EditorState extends State<Editor> {
       _deferredDrag = details;
       moveOffset = Offset.zero;
       return;
+    }
+    // If another recognizer delayed acceptance, keep the actual contact.
+    final down = _penContact;
+    if (currentTool is Pen &&
+        down != null &&
+        down.kind == details.kind &&
+        details.pointerCount == 1 &&
+        down.position != details.focalPoint) {
+      details = ScaleStartDetails(
+        focalPoint: down.position,
+        localFocalPoint: down.localPosition,
+        sourceTimeStamp: down.timeStamp,
+        kind: down.kind,
+        pointerCount: 1,
+      );
     }
     final page = coreInfo.pages[dragPageIndex!];
     final position = page.renderBox!.globalToLocal(details.focalPoint);

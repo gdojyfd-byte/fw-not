@@ -158,7 +158,15 @@ class PlanetLoop {
 
   bool cuts(List<Offset> line, double scale) => cutIssue(line, scale) == null;
 
-  LassoIssue? cutIssue(List<Offset> line, double scale) {
+  static double _distance(Offset point, Offset a, Offset b) {
+    final edge = b - a;
+    if (edge.distanceSquared == 0) return (point - a).distance;
+    final d = point - a;
+    final t = (d.dx * edge.dx + d.dy * edge.dy) / edge.distanceSquared;
+    return (d - edge * t.clamp(0.0, 1.0)).distance;
+  }
+
+  LassoIssue? cutIssue(List<Offset> line, double scale, {Duration? duration}) {
     if (line.length < 2 || !Stroke.followsLine(line, lineError))
       return LassoIssue.curved;
     // A G can sweep through 290 degrees, but its bar ends deep inside
@@ -170,11 +178,42 @@ class PlanetLoop {
       vertices.last,
     ].any((v) => (v - bounds.center).distance < bounds.shortestSide * .2))
       return LassoIssue.open;
+    // Chord speed is independent of polling frequency. Unknown timing keeps
+    // the strict pen-on-ink rule, as does ordinary handwriting.
+    final us = duration?.inMicroseconds ?? 0;
+    final speed = us <= 0
+        ? 0
+        : ((line.last - line.first).distance *
+                  scale *
+                  Duration.microsecondsPerSecond /
+                  us)
+              .round();
+    final fast = speed >= 1000;
+    final allowance = fast
+        ? min(24.0, 12 + (speed - 1000) * .002) / scale
+        : 0.0;
+    bool reachesEdge(Offset point) {
+      if (!fast) return stroke.hitsInk(point, 0);
+      for (var j = 0; j < vertices.length; j++) {
+        if (_distance(
+              point,
+              vertices[j],
+              vertices[(j + 1) % vertices.length],
+            ) <=
+            allowance + 1e-6)
+          return true;
+      }
+      return false;
+    }
+
+    var central = false;
     var first = double.infinity, last = double.negativeInfinity;
     var length = 0.0;
     for (var i = 1; i < line.length; i++) {
       final a = line[i - 1], d = line[i] - a;
       if (d.distanceSquared == 0) continue;
+      if (_distance(bounds.center, a, line[i]) <= bounds.shortestSide * .25)
+        central = true;
       for (var j = 0; j < vertices.length; j++) {
         final b = vertices[j], c = vertices[(j + 1) % vertices.length];
         final v = _cross(d, b - a), w = _cross(d, c - a);
@@ -188,17 +227,20 @@ class PlanetLoop {
       }
       length += d.distance;
     }
-    // A touch on the actual ink can replace one crossing, never both.
-    final before = first * scale >= outside && !path.contains(line.first);
+    // Require a real crossing on at least one side. A fast stroke may
+    // miss the opposite edge, but it must still traverse the middle.
+    if (!central || !first.isFinite) return LassoIssue.short;
+    final margin = fast ? 1e-6 : outside;
+    final before = first * scale >= margin && !path.contains(line.first);
     final after =
-        (length - last) * scale >= outside && !path.contains(line.last);
-    if (!first.isFinite || (!before && !after)) return LassoIssue.short;
+        (length - last) * scale >= margin && !path.contains(line.last);
+    if (!before && !after) return LassoIssue.short;
     if (!before) {
-      if (!stroke.hitsInk(line.first, 0)) return LassoIssue.short;
+      if (!reachesEdge(line.first)) return LassoIssue.short;
       first = 0;
     }
     if (!after) {
-      if (!stroke.hitsInk(line.last, 0)) return LassoIssue.short;
+      if (!reachesEdge(line.last)) return LassoIssue.short;
       last = length;
     }
     if (last - first < path.getBounds().shortestSide * .35)
