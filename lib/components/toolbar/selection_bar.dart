@@ -7,11 +7,14 @@ import 'package:saber/components/editor/selection_layout.dart';
 import 'package:saber/components/toolbar/dock_icon.dart';
 import 'package:saber/components/toolbar/floating_dock.dart';
 import 'package:saber/components/toolbar/fw_panel.dart';
+import 'package:saber/components/toolbar/line_choices.dart';
+import 'package:saber/data/tools/ink_pattern.dart';
 import 'package:saber/data/tools/select.dart';
 import 'package:saber/data/tools/selection_transform.dart';
 import 'package:saber/i18n/strings.g.dart';
 
 enum SelectionAction {
+  pattern,
   color,
   width,
   angle,
@@ -38,11 +41,12 @@ class SelectionBar extends StatefulWidget {
   final VoidCallback duplicateSelection, deleteSelection;
   final void Function(SelectionAction, num?) action;
   @override
-  State<SelectionBar> createState() => _SelectionBarState();
+  State<SelectionBar> createState() => SelectionBarState();
 }
 
-class _SelectionBarState extends State<SelectionBar> {
+class SelectionBarState extends State<SelectionBar> {
   var tab = '';
+  bool get panelOpen => tab.isNotEmpty;
   var mouseHover = false;
   Timer? _closing;
   @override
@@ -187,7 +191,25 @@ class _SelectionBarState extends State<SelectionBar> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (tab == 'pattern')
+          LineChoices(
+            selected: s.strokes
+                .where((s) => InkPattern.supports(s.toolId))
+                .map((s) => s.pattern)
+                .toSet()
+                .singleOrNull,
+            onSelect: (pattern) => run(.pattern, pattern.index),
+          ),
         if (tab == 'more') ...[
+          if (s.strokes.any((s) => InkPattern.supports(s.toolId)))
+            TextButton(
+              style: TextButton.styleFrom(
+                alignment: Alignment.centerLeft,
+                minimumSize: const Size(240, 44),
+              ),
+              onPressed: () => open('pattern'),
+              child: Text(l.lineStyle),
+            ),
           row(l.flipX, .flipX, enabled: s.images.isEmpty),
           row(l.flipY, .flipY, enabled: s.images.isEmpty),
           row(l.front, .front),
@@ -268,6 +290,7 @@ class _SelectionBarState extends State<SelectionBar> {
         );
         final area = layout.popup(target, anchor);
         final title = switch (tab) {
+          'pattern' => l.lineStyle,
           'width' => l.width,
           'angle' => l.angle,
           'color' => l.color,
@@ -379,7 +402,12 @@ class _InkSample extends CustomPainter {
     canvas.scale(scale);
     canvas.translate(-bounds.center.dx, -bounds.center.dy);
     for (final stroke in selection.strokes) {
-      canvas.drawPath(stroke.highQualityPath, Paint()..color = stroke.color);
+      final paint = Paint()..color = stroke.color;
+      if (stroke.pattern == .solid) {
+        canvas.drawPath(stroke.highQualityPath, paint);
+      } else {
+        stroke.paintPattern(canvas, paint);
+      }
     }
     canvas.restore();
   }

@@ -807,6 +807,8 @@ class _Translations$editor$fwSelection$tr extends Translations$editor$fwSelectio
 
 	// Translations
 	@override String get lasso => 'Kement';
+	@override String get pen => 'Kalem';
+	@override String get eraser => 'Silgi';
 	@override String get form => 'Biçim';
 	@override String get free => 'Serbest';
 	@override String get rect => 'Dikdörtgen';
@@ -840,6 +842,14 @@ class _Translations$editor$fwSelection$tr extends Translations$editor$fwSelectio
 	@override String get locked => 'Kilitli öğeler yalnızca kopyalanabilir veya açılabilir.';
 	@override String get failed => 'İşlem tamamlanamadı';
 	@override String get copied => 'Kopyalandı';
+	@override String get lineStyle => 'Çizgi türü';
+	@override String get solid => 'Düz';
+	@override String get dotted => 'Noktalı';
+	@override String get longDash => 'Uzun kesik';
+	@override String get shortDash => 'Kısa kesik';
+	@override String get dashDot => 'Nokta ve çizgi';
+	@override String get mixed => 'Karışık kesik';
+	@override String get allSettings => 'Tüm ayarlar';
 	@override String get noShape => 'Şekil tanınamadı';
 }
 

@@ -13,6 +13,7 @@ import 'package:saber/components/canvas/_rectangle_stroke.dart';
 import 'package:saber/components/canvas/_stroke.dart';
 import 'package:saber/components/canvas/canvas_preview.dart';
 import 'package:saber/components/canvas/inner_canvas.dart';
+import 'package:saber/components/canvas/pattern_trace.dart';
 import 'package:saber/data/editor/editor_core_info.dart';
 import 'package:saber/data/is_this_a_test.dart';
 import 'package:screenshot/screenshot.dart';
@@ -97,7 +98,13 @@ abstract class EditorExporter {
 
                     /// Whether we need to fill the shape, or draw its stroke
                     final bool shouldFillShape;
-                    if (stroke is CircleStroke && stroke.geometry == null) {
+                    if (stroke.pattern != .solid) {
+                      shouldFillShape = true;
+                      stroke.writePattern(
+                        _PdfInk(pdfGraphics, pageSize.height),
+                      );
+                    } else if (stroke is CircleStroke &&
+                        stroke.geometry == null) {
                       shouldFillShape = false;
                       pdfGraphics.drawEllipse(
                         stroke.center.dx,
@@ -245,5 +252,34 @@ class EditorExporterTheme extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// PDF coordinates grow upwards, so the cap winding is reversed as well.
+class _PdfInk implements PatternSink {
+  new(this.pdf, this.height);
+  final PdfGraphics pdf;
+  final double height;
+
+  @override
+  void disc(Offset center, double radius) {
+    pdf.drawEllipse(
+      center.dx,
+      height - center.dy,
+      radius,
+      radius,
+      clockwise: false,
+    );
+    pdf.closePath();
+  }
+
+  @override
+  void strip(Offset p, Offset q, Offset s, Offset t) {
+    pdf
+      ..moveTo(p.dx - s.dx, height - p.dy + s.dy)
+      ..lineTo(q.dx - t.dx, height - q.dy + t.dy)
+      ..lineTo(q.dx + t.dx, height - q.dy - t.dy)
+      ..lineTo(p.dx + s.dx, height - p.dy - s.dy)
+      ..closePath();
   }
 }

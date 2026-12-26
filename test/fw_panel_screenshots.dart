@@ -69,7 +69,7 @@ void main() {
             Future<void> snap(String name) async {
               await tester.pumpAndSettle();
               final panels = find.byType(FwSurface);
-              if (name != 'eraser') {
+              {
                 expect(panels, findsWidgets, reason: name);
                 for (final e in panels.evaluate()) {
                   final rect = tester.getRect(find.byWidget(e.widget));
@@ -144,6 +144,15 @@ void main() {
               tester.element(find.byType(Editor)).markNeedsBuild();
               await tester.pumpAndSettle();
               await tap(item.$2.name);
+              await snap('quick-${item.$1}');
+              if (item.$1 == 'fountain') {
+                await tap(b.lineStyle);
+                await snap('line-styles');
+                await tester.tap(find.text(b.dashDot));
+                await tester.pumpAndSettle();
+                await snap('quick-pattern');
+              }
+              await tap(b.allSettings);
               await snap(item.$1);
               if (item.$1 == 'fountain') {
                 await tester.ensureVisible(
@@ -167,7 +176,8 @@ void main() {
               ('lasso', l.select),
             ]) {
               await tap(item.$2);
-              await tap(item.$2);
+              await snap('quick-${item.$1}');
+              await tap(b.allSettings);
               await snap(item.$1);
               await tap(item.$2);
             }

@@ -55,6 +55,7 @@ import 'package:saber/data/tools/hold_geometry.dart';
 import 'package:saber/data/tools/hold_line.dart';
 import 'package:saber/data/tools/hold_recognizer.dart';
 import 'package:saber/data/tools/hold_shape_config.dart';
+import 'package:saber/data/tools/ink_pattern.dart';
 import 'package:saber/data/tools/laser_pointer.dart';
 import 'package:saber/data/tools/lasso_adjustment.dart';
 import 'package:saber/data/tools/pen.dart';
@@ -1254,7 +1255,9 @@ class EditorState extends State<Editor> {
     autosaveAfterDelay();
   }
 
+  final _selectionMenuKey = GlobalKey<SelectionBarState>();
   Widget _selectionMenu() => SelectionBar(
+    key: _selectionMenuKey,
     action: _selectionAction,
     duplicateSelection: () {
       final select = currentTool as Select;
@@ -2601,7 +2604,11 @@ class EditorState extends State<Editor> {
 
             if (mounted) setState(() {});
           },
-          currentTool: currentTool,
+          getTool: () => currentTool,
+          canvasPopupOpen: () =>
+              _pasteAt != null ||
+              _capture != null ||
+              _selectionMenuKey.currentState?.panelOpen == true,
           setColor: (color) {
             setState(() {
               stows.recentColors.save(color);

@@ -44,6 +44,11 @@ extension _SelectionActions on EditorState {
         _colorSelection(s.strokes, color);
         _setState();
         return;
+      case .pattern:
+        final pattern = InkPattern.values[value!.toInt()];
+        for (final stroke in s.strokes) {
+          stroke.pattern = pattern;
+        }
       case .width:
         for (final ink in s.strokes) {
           ink.options.size = value!.toDouble();

@@ -362,6 +362,8 @@ editor:
     delete: Delete
   fwSelection:
     lasso: Lasso
+    pen: Pen
+    eraser: Eraser
     form: Shape
     free: Freehand
     rect: Rectangle
@@ -395,6 +397,14 @@ editor:
     locked: Locked items can only be copied or unlocked.
     failed: Could not complete action
     copied: Copied
+    lineStyle: Line style
+    solid: Solid
+    dotted: Dotted
+    longDash: Long dash
+    shortDash: Short dash
+    dashDot: Dash and dot
+    mixed: Mixed dashes
+    allSettings: All settings
     noShape: Shape not recognized
   selectionBar:
     editPoints: Edit points

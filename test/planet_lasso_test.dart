@@ -443,7 +443,7 @@ void main() {
     await tester.tap(find.byTooltip(t.editor.toolbar.select));
     await tester.pumpAndSettle();
     expect(find.text(t.editor.toolbar.lassoInside), findsNothing);
-    await tester.tap(find.byTooltip(t.editor.toolbar.select));
+    await tester.tap(find.byTooltip(t.editor.fwSelection.allSettings));
     await tester.pumpAndSettle();
     await tester.tap(find.text(t.editor.toolbar.lassoInside));
     expect(stows.lassoTouch.value, isFalse);

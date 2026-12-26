@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_quill/flutter_quill.dart';
 import 'package:keybinder/keybinder.dart';
@@ -9,7 +12,9 @@ import 'package:saber/components/toolbar/export_bar.dart';
 import 'package:saber/components/toolbar/floating_dock.dart';
 import 'package:saber/components/toolbar/fw_panel.dart';
 import 'package:saber/components/toolbar/lasso_options.dart';
+import 'package:saber/components/toolbar/line_choices.dart';
 import 'package:saber/components/toolbar/pen_modal.dart';
+import 'package:saber/components/toolbar/quick_tools.dart';
 import 'package:saber/components/toolbar/toolbar_button.dart';
 import 'package:saber/data/editor/page.dart';
 import 'package:saber/data/extensions/color_extensions.dart';
@@ -30,7 +35,8 @@ class Toolbar extends StatefulWidget {
     required this.hidden,
     required this.readOnly,
     required this.setTool,
-    required this.currentTool,
+    required this.getTool,
+    required this.canvasPopupOpen,
     required this.setColor,
     required this.quillFocus,
     required this.textEditing,
@@ -52,7 +58,10 @@ class Toolbar extends StatefulWidget {
   final bool readOnly;
 
   final ValueChanged<Tool> setTool;
-  final Tool currentTool;
+  // Several key events may arrive before the editor rebuilds.
+  final Tool Function() getTool;
+  Tool get currentTool => getTool();
+  final bool Function() canvasPopupOpen;
   final ValueChanged<Color> setColor;
 
   final ValueNotifier<QuillStruct?> quillFocus;
@@ -87,19 +96,184 @@ class _ToolbarState extends State<Toolbar> {
       _textKey = GlobalKey(),
       _exportKey = GlobalKey();
 
-  void _closePen() => setState(() => toolOptionsType.value = .hide);
-  var _options = false;
-  void _closeOptions() {
-    if (_options) setState(() => _options = false);
+  var showExportOptions = false, showColorOptions = false;
+  _Popup popup = .hidden;
+  var _slot = 0;
+  void _closeOptions() => setState(() => popup = .quick);
+  void _choose(Tool tool, {bool shortcut = false}) {
+    Tooltip.dismissAllToolTips();
+    final same =
+        widget.currentTool == tool ||
+        tool is Eraser && widget.currentTool is Eraser;
+    setState(() {
+      showColorOptions = showExportOptions = false;
+      popup = !shortcut && same && popup != .hidden ? .hidden : .quick;
+    });
+    if (!same) widget.setTool(tool);
   }
 
-  var showExportOptions = false;
-  var showColorOptions = false;
-  final toolOptionsType = ValueNotifier(ToolOptions.hide);
+  Widget? _tools(Axis axis, Color Function(Color) swatch) {
+    final tool = widget.currentTool;
+    if (popup == .hidden ||
+        widget.readOnly ||
+        tool is Select && tool.doneSelecting)
+      return null;
+    if (tool is! Select && tool is! Eraser && tool is! Pen) return null;
+    if (tool is Select && popup == .settings) {
+      return DockPanel(
+        key: const ValueKey('lasso'),
+        anchor: _lassoKey,
+        width: 320,
+        child: TapRegion(
+          groupId: _lassoKey,
+          onTapOutside: (_) => _closeOptions(),
+          child: LassoOptions(close: _closeOptions),
+        ),
+      );
+    }
+    if (tool is Pen && popup != .quick) {
+      final type = switch (tool) {
+        Highlighter() => ToolOptions.highlighter,
+        Pencil() => ToolOptions.pencil,
+        _ => ToolOptions.pen,
+      };
+      final slot = stows.quickWidths[tool.toolId]![_slot];
+      return DockPanel(
+        key: ValueKey((type, popup)),
+        anchor: _penKeys[type]!,
+        child: switch (popup) {
+          .patterns => FwPanel(
+            title: t.editor.fwSelection.lineStyle,
+            close: _closeOptions,
+            child: LineChoices(
+              selected: tool.pattern,
+              onSelect: (style) {
+                tool.pattern = style;
+                _closeOptions();
+              },
+            ),
+          ),
+          .width => FwPanel(
+            title: '${t.editor.penOptions.size} · ${slot.value.round()}',
+            close: _closeOptions,
+            child: Slider(
+              min: tool.sizeMin,
+              max: tool.sizeMax,
+              divisions: tool.sizeStepsBetweenMinAndMax,
+              value: slot.value,
+              onChanged: (v) {
+                slot.value = tool.options.size = v.roundToDouble();
+                widget.setTool(tool);
+              },
+            ),
+          ),
+          _ => PenModal(
+            getTool: () => switch (type) {
+              .highlighter => Highlighter.currentHighlighter,
+              .pencil => Pencil.currentPencil,
+              .pen => Pen.currentPen,
+            },
+            setTool: widget.setTool,
+            close: _closeOptions,
+          ),
+        },
+      );
+    }
+    return QuickTools(
+      key: ValueKey(tool.toolId),
+      tool: tool,
+      axis: axis,
+      swatch: swatch,
+      setColor: widget.setColor,
+      selectWidth: (i) {
+        final pen = tool as Pen;
+        pen.options.size = stows.quickWidths[pen.toolId]![i].value;
+        widget.setTool(tool);
+      },
+      editWidth: (i) => setState(() {
+        _slot = i;
+        popup = .width;
+      }),
+      patterns: () => setState(() => popup = .patterns),
+      settings: () => setState(() => popup = .settings),
+    );
+  }
+
+  Timer? _secondW;
+  final _contacts = <int>{};
+
+  void _pointer(PointerEvent event) {
+    if (event is PointerDownEvent) {
+      _secondW?.cancel();
+      _contacts.add(event.pointer);
+    } else if (event is PointerUpEvent || event is PointerCancelEvent) {
+      _contacts.remove(event.pointer);
+    }
+  }
+
+  bool get _activeEditor =>
+      ModalRoute.isCurrentOf(context) == true &&
+      TickerMode.valuesOf(context).enabled;
+
+  bool get _blocked {
+    final keyboard = HardwareKeyboard.instance;
+    return widget.readOnly ||
+        !_activeEditor ||
+        _contacts.isNotEmpty ||
+        Pen.currentStroke != null ||
+        keyboard.isControlPressed ||
+        keyboard.isAltPressed ||
+        keyboard.isMetaPressed ||
+        keyboard.isLogicalKeyPressed(LogicalKeyboardKey.altGraph) ||
+        keyboard.isLogicalKeyPressed(LogicalKeyboardKey.superKey) ||
+        showColorOptions ||
+        showExportOptions ||
+        (popup != .hidden && popup != .quick) ||
+        widget.canvasPopupOpen() ||
+        widget.quillFocus.value?.focusNode.hasFocus == true ||
+        primaryFocus?.context?.findAncestorStateOfType<EditableTextState>() !=
+            null;
+  }
+
+  KeyEventResult _shortcut(KeyEvent event) {
+    if (event is! KeyDownEvent || event.synthesized) return .ignored;
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.shiftLeft ||
+        key == LogicalKeyboardKey.shiftRight ||
+        key == LogicalKeyboardKey.capsLock)
+      return .ignored;
+
+    final again = _secondW?.isActive == true;
+    _secondW?.cancel();
+    if ((key != LogicalKeyboardKey.keyW && key != LogicalKeyboardKey.keyE) ||
+        _blocked)
+      return .ignored;
+    if (key == LogicalKeyboardKey.keyE) {
+      _choose(Eraser(), shortcut: true);
+    } else if (again) {
+      _choose(Select.currentSelect, shortcut: true);
+    } else {
+      _choose(Pen.currentPen, shortcut: true);
+      // Only the second press expires. Selecting the pen never waits.
+      _secondW = Timer(
+        const Duration(milliseconds: 400),
+        () => _secondW = null,
+      );
+    }
+    return .handled;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_activeEditor) _secondW?.cancel();
+  }
 
   @override
   void initState() {
     _assignKeybindings();
+    FocusManager.instance.addEarlyKeyEventHandler(_shortcut);
+    GestureBinding.instance.pointerRouter.addGlobalRoute(_pointer);
 
     DynamicMaterialApp.addFullscreenListener(_setState);
 
@@ -148,7 +322,7 @@ class _ToolbarState extends State<Toolbar> {
 
   void _removeKeybindings() {
     if (_ctrlF != null) Keybinder.remove(_ctrlF!);
-    if (_ctrlE != null) Keybinder.remove(_ctrlE!);
+    if (_ctrlE != null) Keybinder.remove(_ctrlE!, toggleEraser);
     if (_ctrlC != null) Keybinder.remove(_ctrlC!);
     if (_ctrlShiftS != null) Keybinder.remove(_ctrlShiftS!);
     if (_f11 != null) Keybinder.remove(_f11!);
@@ -156,7 +330,9 @@ class _ToolbarState extends State<Toolbar> {
   }
 
   void toggleEraser() {
-    toolOptionsType.value = .hide;
+    // Keybinder dispatches Ctrl+E to every mounted editor.
+    if (!_activeEditor) return;
+    popup = .hidden;
     widget.setTool(Eraser()); // this toggles eraser
   }
 
@@ -193,6 +369,11 @@ class _ToolbarState extends State<Toolbar> {
     };
 
     final labels = t.editor.toolbar;
+    final tools = t.editor.fwSelection;
+    final desktop = switch (Theme.of(context).platform) {
+      .macOS || .linux || .windows => true,
+      _ => false,
+    };
     final editable = !widget.readOnly;
     Color swatch(Color ink) => ink.withInversion(invert).withAlpha(255);
 
@@ -206,16 +387,7 @@ class _ToolbarState extends State<Toolbar> {
       tooltip: label,
       selected: widget.currentTool == pen,
       enabled: editable,
-      onPressed: () {
-        setState(() {
-          showColorOptions = showExportOptions = false;
-          toolOptionsType.value =
-              widget.currentTool == pen && toolOptionsType.value != options
-              ? options
-              : .hide;
-        });
-        if (widget.currentTool != pen) widget.setTool(pen);
-      },
+      onPressed: () => _choose(pen),
       child: DockGlyph(icon, ink: swatch(pen.color)),
     );
 
@@ -239,25 +411,19 @@ class _ToolbarState extends State<Toolbar> {
           groupId: _lassoKey,
           child: ToolbarIconButton(
             key: _lassoKey,
-            tooltip: labels.select,
+            tooltip: desktop ? '${tools.lasso} (W, W)' : labels.select,
             selected: widget.currentTool is Select,
             enabled: editable,
-            onPressed: () {
-              setState(() {
-                showColorOptions = showExportOptions = false;
-                toolOptionsType.value = .hide;
-              });
-              Tooltip.dismissAllToolTips();
-              if (widget.currentTool is Select) {
-                setState(() => _options = !_options);
-              } else {
-                widget.setTool(Select.currentSelect);
-              }
-            },
+            onPressed: () => _choose(Select.currentSelect),
             child: const DockGlyph(.lasso),
           ),
         ),
-        penButton(Pen.currentPen, Pen.currentPen.name, .pen, .pen),
+        penButton(
+          Pen.currentPen,
+          desktop ? '${tools.pen} (W)' : Pen.currentPen.name,
+          .pen,
+          .pen,
+        ),
         penButton(Pencil.currentPencil, t.editor.pens.pencil, .pencil, .pencil),
         penButton(
           Highlighter.currentHighlighter,
@@ -280,16 +446,16 @@ class _ToolbarState extends State<Toolbar> {
           tooltip: t.editor.pens.laserPointer,
           selected: widget.currentTool == LaserPointer.currentLaserPointer,
           onPressed: () {
-            toolOptionsType.value = .hide;
+            popup = .hidden;
             widget.setTool(LaserPointer.currentLaserPointer);
           },
           child: const DockGlyph(.laser),
         ),
         ToolbarIconButton(
-          tooltip: labels.toggleEraser,
+          tooltip: desktop ? '${tools.eraser} (E)' : labels.toggleEraser,
           selected: widget.currentTool is Eraser,
           enabled: editable,
-          onPressed: toggleEraser,
+          onPressed: () => _choose(Eraser()),
           child: const DockGlyph(.eraser),
         ),
         ToolbarIconButton(
@@ -333,19 +499,7 @@ class _ToolbarState extends State<Toolbar> {
           child: const DockGlyph(.export),
         ),
       ],
-      panel: (_) {
-        if (_options && widget.currentTool is Select) {
-          return DockPanel(
-            key: const ValueKey('lasso'),
-            anchor: _lassoKey,
-            width: 320,
-            child: TapRegion(
-              groupId: _lassoKey,
-              onTapOutside: (_) => _closeOptions(),
-              child: LassoOptions(close: _closeOptions),
-            ),
-          );
-        }
+      panel: (axis) {
         if (showExportOptions) {
           return DockPanel(
             key: const ValueKey('export'),
@@ -429,21 +583,7 @@ class _ToolbarState extends State<Toolbar> {
             ),
           );
         }
-        final type = toolOptionsType.value;
-        if (widget.currentTool is Select || type == .hide) return null;
-        return DockPanel(
-          key: ValueKey(type),
-          anchor: _penKeys[type]!,
-          child: PenModal(
-            getTool: () => switch (type) {
-              .highlighter => Highlighter.currentHighlighter,
-              .pencil => Pencil.currentPencil,
-              _ => Pen.currentPen,
-            },
-            setTool: widget.setTool,
-            close: _closePen,
-          ),
-        );
+        return _tools(axis, swatch);
       },
     );
   }
@@ -455,10 +595,14 @@ class _ToolbarState extends State<Toolbar> {
       DynamicMaterialApp.setFullscreen(false, updateSystem: true);
     }
 
-    toolOptionsType.dispose();
+    _secondW?.cancel();
+    GestureBinding.instance.pointerRouter.removeGlobalRoute(_pointer);
+    FocusManager.instance.removeEarlyKeyEventHandler(_shortcut);
     _removeKeybindings();
     super.dispose();
   }
 }
 
-enum ToolOptions { hide, pen, highlighter, pencil }
+enum ToolOptions { pen, highlighter, pencil }
+
+enum _Popup { hidden, quick, settings, patterns, width }
