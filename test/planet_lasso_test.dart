@@ -506,9 +506,24 @@ void main() {
     addTearDown(() {
       stows.lassoHints.value = false;
     });
+    for (final ms in [150, 310, 499, 149]) {
+      final tap = await press();
+      await tester.pump(Duration(milliseconds: ms));
+      await tap.moveBy(const Offset(1, 1));
+      await tap.up();
+      await tester.pumpAndSettle();
+      expect(page.strokes.length, ms < 150 ? 4 : 3);
+      expect(editor.history.canUndo, ms < 150);
+    }
+    editor.undo();
+    await tester.pumpAndSettle();
     final early = await press();
     await tester.pump(const Duration(milliseconds: 250));
+    await early.moveBy(const Offset(0, 4));
     await early.moveBy(const Offset(0, 11));
+    await tester.pump();
+    expect(Pen.currentStroke!.firstPosition.dx, closeTo(local.dx + r, .1));
+    expect(Pen.currentStroke!.length, greaterThan(1));
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text(t.editor.selectionBar.lassoMoved), findsOneWidget);
     await early.up();

@@ -561,6 +561,16 @@ class EditorState extends State<Editor> {
   HoldLine? _holdLine;
   Timer? _pasteTimer;
   Timer? _selectionTimer;
+  Timer? _orbitTap;
+  Duration? _orbitDown;
+  static const _tapLimit = Duration(milliseconds: 150);
+
+  void _clearOrbitTap() {
+    _orbitTap?.cancel();
+    _orbitTap = null;
+    _orbitDown = null;
+  }
+
   int? _selectionPointer;
   late Offset _selectionStart;
   var _selectionStylus = false;
@@ -799,6 +809,7 @@ class EditorState extends State<Editor> {
   }
 
   void _stopSelectionTimer() {
+    _clearOrbitTap();
     _pasteTimer?.cancel();
     _pasteTimer = null;
     if (_selectionTimer != null) _effect?.release();
@@ -953,6 +964,8 @@ class EditorState extends State<Editor> {
       _planetHold = PlanetHold(event.position, touch: event.kind == .touch);
       _effectKey = _planetLayers[page];
       _effect?.hold(orbit, scale);
+      _orbitDown = event.timeStamp;
+      _orbitTap = Timer(_tapLimit, () {});
     }
     _selectionStart = event.position;
     _selectionPointer = event.pointer;
@@ -967,6 +980,7 @@ class EditorState extends State<Editor> {
       return;
     }
     _selectionTimer = Timer(HoldConfig.selectionDelay, () {
+      _clearOrbitTap();
       _selectionTimer = null;
       _selectionPointer = null;
       _planetHold = null;
@@ -1017,6 +1031,20 @@ class EditorState extends State<Editor> {
           ((event.position - _selectionStart).distance > HoldConfig.jitter);
       if (!moved) return;
       if (_planetHold != null && _missTimer == null) _showHint(.moved);
+    } else if (event is PointerUpEvent &&
+        _orbitDown != null &&
+        Pen.currentStroke != null &&
+        !_planetHold!.moved(event.position)) {
+      // Prefer input timestamps. Synthetic events may have no clock.
+      final elapsed = event.timeStamp - _orbitDown!;
+      if (elapsed > Duration.zero
+          ? elapsed >= _tapLimit
+          : !_orbitTap!.isActive) {
+        _holdLine?.cancel();
+        DrawingRecorder.instance.cancel();
+        Pen.currentStroke = null;
+        _consumedHold = true;
+      }
     }
     _stopSelectionTimer();
     // The pen has kept the original samples. Reveal them on this frame.
