@@ -44,7 +44,25 @@ class SelectionBar extends StatefulWidget {
 class _SelectionBarState extends State<SelectionBar> {
   var tab = '';
   bool mouseHover = false;
-  void open(String value) => setState(() => tab = value);
+  final portal = OverlayPortalController();
+  Offset anchor = Offset.zero;
+
+  void open(String value, [BuildContext? button]) {
+    if (button != null) {
+      final box = button.findRenderObject()! as RenderBox;
+      anchor = box.localToGlobal(
+        box.size.center(Offset.zero),
+        ancestor: context.findRenderObject(),
+      );
+    }
+    setState(() => tab = value);
+    if (value.isEmpty) {
+      portal.hide();
+    } else {
+      portal.show();
+    }
+  }
+
   void run(SelectionAction action, [num? value]) {
     open('');
     widget.action(action, value);
@@ -113,18 +131,23 @@ class _SelectionBarState extends State<SelectionBar> {
         style: const TextStyle(color: Colors.white, fontSize: 13),
       ),
     );
+    Widget menuButton(
+      String label,
+      DockIcon glyph,
+      String name,
+      bool enabled,
+    ) => Builder(
+      builder: (button) =>
+          icon(label, glyph, enabled ? () => open(name, button) : null),
+    );
     final quick = SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          icon(l.color, .colors, ink ? () => open('color') : null),
-          icon(l.width, .width, ink ? () => open('width') : null),
-          icon(
-            l.angle,
-            .angle,
-            editable && s.canRotate ? () => open('angle') : null,
-          ),
+          menuButton(l.color, .colors, 'color', ink),
+          menuButton(l.width, .width, 'width', ink),
+          menuButton(l.angle, .angle, 'angle', editable && s.canRotate),
           icon(
             l.correct,
             .shape,
@@ -132,7 +155,7 @@ class _SelectionBarState extends State<SelectionBar> {
           ),
           icon(b.duplicate, .copy, editable ? widget.duplicateSelection : null),
           icon(b.delete, .trash, editable ? widget.deleteSelection : null),
-          icon(l.more, .more, editable ? () => open('more') : null),
+          menuButton(l.more, .more, 'more', editable),
           if (widget.editPoints != null)
             icon(b.editPoints, .pencil, editable ? widget.editPoints : null),
         ],
@@ -151,137 +174,150 @@ class _SelectionBarState extends State<SelectionBar> {
               () => open(''),
             ),
           ),
-        if (tab == '') quick,
-        if (!editable) ...[
-          hint(l.locked),
-          row(l.unlock, .lock),
+        if (tab == 'more') ...[
+          row(l.flipX, .flipX, enabled: s.images.isEmpty),
+          row(l.flipY, .flipY, enabled: s.images.isEmpty),
+          row(l.front, .front),
+          row(l.back, .back),
           row(l.copy, .copy),
-        ] else ...[
-          if (!s.canRotate) hint(l.blocked),
-          if (tab == 'more') ...[
-            row(l.flipX, .flipX, enabled: s.images.isEmpty),
-            row(l.flipY, .flipY, enabled: s.images.isEmpty),
-            row(l.front, .front),
-            row(l.back, .back),
-            row(l.copy, .copy),
-            row(l.cut, .cut),
-            row(l.lock, .lock),
-            row(
-              grouped ? l.ungroup : l.group,
-              .group,
-              enabled: grouped || s.strokes.length + s.images.length > 1,
-            ),
-            row(l.share, .share),
-            if (points) row(b.editPoints, .points),
-            if (widget.editPoints != null && !points)
-              TextButton(
-                onPressed: widget.editPoints,
-                child: Text(b.editPoints, style: TextStyle(color: accent)),
-              ),
-            for (final touch in [true, false])
-              TextButton(
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(220, 44),
-                  foregroundColor: Colors.white,
-                  backgroundColor: stows.lassoTouch.value == touch
-                      ? FloatingDock.purple
-                      : null,
-                ),
-                onPressed: () => setState(() => stows.lassoTouch.value = touch),
-                child: Text(
-                  touch
-                      ? t.editor.toolbar.lassoTouch
-                      : t.editor.toolbar.lassoInside,
-                ),
-              ),
-          ],
-          if (tab == 'color')
-            Wrap(
-              children: [
-                for (final c in {
-                  Colors.black,
-                  Colors.white,
-                  FloatingDock.purple,
-                  Colors.red,
-                  Colors.orange,
-                  Colors.blue,
-                  Colors.teal,
-                })
-                  IconButton(
-                    style: IconButton.styleFrom(
-                      minimumSize: const Size.square(46),
-                    ),
-                    onPressed: () => run(.color, c.toARGB32()),
-                    icon: Container(
-                      width: 28,
-                      height: 28,
-                      decoration: BoxDecoration(
-                        color: c,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          if (tab == 'width' || tab == 'angle')
-            Wrap(
-              children: [
-                for (final v
-                    in tab == 'width'
-                        ? [1, 2, 3, 5, 8, 12, 16, 24]
-                        : [-90, -45, -15, -5, 5, 15, 45, 90, 180])
-                  TextButton(
-                    style: TextButton.styleFrom(
-                      foregroundColor: Colors.white,
-                      minimumSize: const Size(54, 44),
-                    ),
-                    onPressed: () => run(
-                      tab == 'width'
-                          ? SelectionAction.width
-                          : SelectionAction.angle,
-                      v,
-                    ),
-                    child: Text(tab == 'width' ? '$v px' : '$v°'),
-                  ),
-              ],
+          row(l.cut, .cut),
+          row(l.lock, .lock),
+          row(
+            grouped ? l.ungroup : l.group,
+            .group,
+            enabled: grouped || s.strokes.length + s.images.length > 1,
+          ),
+          row(l.share, .share),
+          if (points) row(b.editPoints, .points),
+          if (widget.editPoints != null && !points)
+            TextButton(
+              onPressed: widget.editPoints,
+              child: Text(b.editPoints, style: TextStyle(color: accent)),
             ),
         ],
+        if (tab == 'color')
+          Wrap(
+            children: [
+              for (final c in {
+                Colors.black,
+                Colors.white,
+                FloatingDock.purple,
+                Colors.red,
+                Colors.orange,
+                Colors.blue,
+                Colors.teal,
+              })
+                IconButton(
+                  style: IconButton.styleFrom(
+                    minimumSize: const Size.square(46),
+                  ),
+                  onPressed: () => run(.color, c.toARGB32()),
+                  icon: Container(
+                    width: 28,
+                    height: 28,
+                    decoration: BoxDecoration(
+                      color: c,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        if (tab == 'width' || tab == 'angle')
+          Wrap(
+            children: [
+              for (final v
+                  in tab == 'width'
+                      ? [1, 2, 3, 5, 8, 12, 16, 24]
+                      : [-90, -45, -15, -5, 5, 15, 45, 90, 180])
+                TextButton(
+                  style: TextButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size(54, 44),
+                  ),
+                  onPressed: () => run(
+                    tab == 'width'
+                        ? SelectionAction.width
+                        : SelectionAction.angle,
+                    v,
+                  ),
+                  child: Text(tab == 'width' ? '$v px' : '$v°'),
+                ),
+            ],
+          ),
       ],
     );
     final layout = SelectionMenuLayout.of(context);
     final target = layout.bar(
       Size(
-        tab == '' ? (widget.editPoints == null ? 322 : 368) : 266,
-        tab != ''
-            ? 500
-            : !editable
+        widget.editPoints == null ? 322 : 368,
+        !editable
             ? 186
             : !s.canRotate
             ? 105
             : 46,
       ),
     );
-    return Stack(
-      children: [
-        Positioned.fromRect(
-          rect: target,
-          child: Align(
-            alignment: target.bottom <= layout.frame.top
-                ? Alignment.bottomCenter
-                : Alignment.topCenter,
-            child: MouseRegion(
-              onHover: (event) {
-                final mouse =
-                    event.kind == PointerDeviceKind.mouse && event.buttons == 0;
-                if (mouse != mouseHover) setState(() => mouseHover = mouse);
-              },
-              onExit: (_) {
-                if (mouseHover) setState(() => mouseHover = false);
-              },
-              child: TapRegion(
-                onTapOutside: (_) {
-                  if (tab != '') open('');
+    return OverlayPortal.overlayChildLayoutBuilder(
+      controller: portal,
+      overlayChildBuilder: (context, info) {
+        final origin = MatrixUtils.transformPoint(
+          info.childPaintTransform,
+          Offset.zero,
+        );
+        final area = layout.popup(target, anchor);
+        final align = area.bottom <= anchor.dy
+            ? Alignment.bottomCenter
+            : area.top >= anchor.dy
+            ? Alignment.topCenter
+            : Alignment(
+                0,
+                ((anchor.dy - area.top) / area.height * 2 - 1).clamp(-1.0, 1.0),
+              );
+        return Stack(
+          children: [
+            Positioned.fill(
+              child: Listener(
+                behavior: HitTestBehavior.opaque,
+                onPointerDown: (_) => open(''),
+              ),
+            ),
+            Positioned.fromRect(
+              rect: area.shift(origin),
+              child: Align(
+                alignment: align,
+                child: Material(
+                  color: FloatingDock.surface,
+                  borderRadius: BorderRadius.circular(18),
+                  clipBehavior: Clip.antiAlias,
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(8),
+                    child: body,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+      child: Stack(
+        children: [
+          Positioned.fromRect(
+            rect: target,
+            child: Align(
+              alignment: target.bottom <= layout.frame.top
+                  ? Alignment.bottomCenter
+                  : Alignment.topCenter,
+              child: MouseRegion(
+                onHover: (event) {
+                  final mouse =
+                      event.kind == PointerDeviceKind.mouse &&
+                      event.buttons == 0;
+                  if (mouse != mouseHover) setState(() => mouseHover = mouse);
+                },
+                onExit: (_) {
+                  if (mouseHover) setState(() => mouseHover = false);
                 },
                 child: TweenAnimationBuilder<double>(
                   duration: MediaQuery.disableAnimationsOf(context)
@@ -291,18 +327,23 @@ class _SelectionBarState extends State<SelectionBar> {
                   builder: (context, value, child) =>
                       Opacity(opacity: value, child: child),
                   child: Material(
+                    key: const ValueKey('selection-quick'),
                     borderRadius: BorderRadius.circular(18),
                     clipBehavior: Clip.antiAlias,
                     color: FloatingDock.surface,
-                    child: SizedBox(
-                      width: tab == ''
-                          ? (widget.editPoints == null ? 322 : 368)
-                          : 266,
-                      child: SingleChildScrollView(
-                        child: Padding(
-                          padding: EdgeInsets.all(tab == '' ? 0 : 8),
-                          child: body,
-                        ),
+                    child: SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: .min,
+                        crossAxisAlignment: .stretch,
+                        children: [
+                          quick,
+                          if (!editable) ...[
+                            hint(l.locked),
+                            row(l.unlock, .lock),
+                            row(l.copy, .copy),
+                          ] else if (!s.canRotate)
+                            hint(l.blocked),
+                        ],
                       ),
                     ),
                   ),
@@ -310,8 +351,8 @@ class _SelectionBarState extends State<SelectionBar> {
               ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

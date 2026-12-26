@@ -442,6 +442,22 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    await tester.tap(find.byTooltip(l.more));
+    await tester.pumpAndSettle();
+    expect(find.text(t.editor.toolbar.lassoTouch), findsNothing);
+    expect(find.text(t.editor.toolbar.lassoInside), findsNothing);
+    expect(find.text(l.ratio), findsNothing);
+    final outside = await tester.startGesture(
+      tester.getCenter(find.byType(Editor)),
+      kind: .stylus,
+    );
+    await outside.moveBy(const Offset(30, 0));
+    await outside.up();
+    await tester.pumpAndSettle();
+    expect(find.text(l.group), findsNothing);
+    expect(select.doneSelecting, isTrue);
+    expect(page.strokes, [a, b, other]);
+    expect(editor.history.canUndo, isFalse);
     await more(l.group);
     expect(a.groupId, isNotNull);
     expect(b.groupId, a.groupId);

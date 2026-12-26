@@ -79,6 +79,49 @@ class SelectionLayout {
     return areas;
   }
 
+  /// Find a scrollable area touching the invoking button. Prefer the side
+  /// away from the ink, even when it cannot fit the entire list.
+  Rect popup(Rect bar, Offset button) {
+    Rect? best;
+    var score = double.infinity;
+    void consider(Rect area, double penalty) {
+      if (area.width < 128 || area.height < 88) return;
+      final width = min(272.0, area.width);
+      final left = (button.dx - width / 2)
+          .clamp(area.left, max(area.left, area.right - width))
+          .toDouble();
+      final r = Rect.fromLTWH(left, area.top, width, area.height);
+      final nearest = Offset(
+        button.dx.clamp(r.left, r.right),
+        button.dy.clamp(r.top, r.bottom),
+      );
+      final cost =
+          penalty +
+          (nearest - button).distance +
+          (272 - width) * 2 +
+          max(0, 510 - r.height);
+      if (cost < score) {
+        best = r;
+        score = cost;
+      }
+    }
+
+    for (final area in free) {
+      for (final side in _outside(area, bar.inflate(8))) {
+        for (final r in _outside(side, frame.inflate(10))) {
+          consider(r, 0);
+        }
+        consider(side, 500);
+      }
+      consider(area, 1000);
+    }
+    return best ??
+        free.fold(
+          Rect.zero,
+          (a, b) => a.width * a.height > b.width * b.height ? a : b,
+        );
+  }
+
   Rect bar(Size desired) {
     Rect? best;
     var score = double.infinity;
