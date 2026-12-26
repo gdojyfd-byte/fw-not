@@ -95,8 +95,7 @@ class _SelectionFrameState extends State<SelectionFrame> {
       transform = SelectionTransform.resize(initial, Offset(h.x, h.y), delta);
     }
     before.apply(transform);
-    widget.result.path = Path()..addRect(widget.result.bounds.inflate(4));
-    widget.page.redrawStrokes();
+    widget.page.redrawLiveInk();
     setState(() {});
   }
 
@@ -110,6 +109,7 @@ class _SelectionFrameState extends State<SelectionFrame> {
         widget.result.path = oldPath;
         widget.page.redrawStrokes();
       } else {
+        widget.result.path = Path()..addRect(widget.result.bounds.inflate(4));
         widget.commit(before);
       }
     } else {

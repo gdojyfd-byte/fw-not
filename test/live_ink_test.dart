@@ -23,10 +23,67 @@ class _CountPaint extends CustomPainter {
   bool shouldRepaint(_CountPaint oldDelegate) => false;
 }
 
+class _CountStroke extends Stroke {
+  new(EditorPage page, double x)
+    : super(
+        color: Colors.black,
+        pressureEnabled: false,
+        options: StrokeOptions(size: 4, isComplete: true),
+        pageIndex: 0,
+        page: page,
+        toolId: .fountainPen,
+      ) {
+    addPoint(Offset(x, 20), .5);
+    addPoint(Offset(x, 60), .5);
+  }
+  var paints = 0;
+  @override
+  Path get highQualityPath {
+    paints++;
+    return super.highQualityPath;
+  }
+}
+
 void main() {
   setUpAll(() {
     FlavorConfig.setup();
     StrokeOptionsExtension.setDefaults();
+  });
+  testWidgets('only selected runs paint during transform', (tester) async {
+    final page = EditorPage();
+    final ink = [for (var i = 0; i < 101; i++) _CountStroke(page, i * 6.0)];
+    page.strokes.addAll(ink);
+    final background = _CountPaint();
+    final active = ink[50];
+    await tester.pumpWidget(
+      InkLayers(
+        selected: [active],
+        background: background,
+        painter: CanvasPainter(
+          repaint: page,
+          strokes: page.strokes,
+          laserStrokes: [],
+          currentStroke: null,
+          currentSelection: null,
+          primaryColor: Colors.blue,
+          page: page,
+          showPageIndicator: false,
+          pageIndex: 0,
+          totalPages: 1,
+          currentScale: 1,
+          defaultTextStyle: const TextStyle(),
+        ),
+        child: const SizedBox.expand(),
+      ),
+    );
+    for (var i = 0; i < 12; i++) {
+      active.shift(const Offset(1, 1));
+      page.redrawLiveInk();
+      await tester.pump();
+    }
+    expect(background.paints, 1);
+    expect(active.paints, 13);
+    expect(ink.where((s) => s != active).map((s) => s.paints), everyElement(1));
   });
   for (final invert in [false, true]) {
     testWidgets(

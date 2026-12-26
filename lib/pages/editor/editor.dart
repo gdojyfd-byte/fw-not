@@ -1682,8 +1682,9 @@ class EditorState extends State<Editor> {
         }
       } else {
         select.onDragUpdate(position);
+        page.redrawLiveInk();
       }
-      page.redrawStrokes();
+      if (select.doneSelecting) page.redrawStrokes();
     } else if (currentTool is LaserPointer) {
       (currentTool as LaserPointer).onDragUpdate(position);
       page.redrawStrokes();

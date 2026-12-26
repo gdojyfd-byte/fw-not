@@ -49,6 +49,13 @@ class CanvasPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    _paintInk(canvas, size, strokes);
+    // Keep idle pages and exports on the original, single paint pass.
+    if (currentStroke == null && currentSelection == null)
+      paintOverlay(canvas, size);
+  }
+
+  void _paintInk(Canvas canvas, Size size, List<Stroke> strokes) {
     final canvasRect = Offset.zero & size;
 
     if (strokes.any((s) => s.layer != null)) {
@@ -73,8 +80,6 @@ class CanvasPainter extends CustomPainter {
       _drawHighlighterStrokes(canvas, canvasRect, strokes);
       _drawNonHighlighterStrokes(canvas, strokes);
     }
-    // Keep idle pages and exports on the original, single paint pass.
-    if (currentStroke == null) paintOverlay(canvas, size);
   }
 
   void paintOverlay(Canvas canvas, Size size) {
@@ -350,14 +355,69 @@ class LiveInkPainter extends CustomPainter {
   bool shouldRepaint(LiveInkPainter oldDelegate) => true;
 }
 
+/// Retain static runs on both sides of a selection, preserving page order.
+class _SelectionRun extends CustomPainter {
+  new(this.base, this.strokes, bool moving)
+    : super(
+        repaint: moving ? Listenable.merge([base, base.page.liveInk]) : base,
+      );
+  final CanvasPainter base;
+  final List<Stroke> strokes;
+
+  @override
+  void paint(Canvas canvas, Size size) => base._paintInk(canvas, size, strokes);
+
+  @override
+  bool shouldRepaint(_SelectionRun oldDelegate) => true;
+}
+
 class InkLayers extends StatelessWidget {
   const new({
     super.key,
     required this.painter,
+    this.selected = const [],
     required this.background,
     required this.child,
   });
   final CanvasPainter painter;
+  final List<Stroke> selected;
+
+  Iterable<Widget> _runs() sync* {
+    final active = selected.toSet();
+    final ink = painter.strokes;
+    // Without explicit layers the page paints all highlighters first.
+    final ordered = ink.any((s) => s.layer != null)
+        ? ink
+        : [
+            ...ink.where((s) => s.toolId == .highlighter),
+            ...ink.where((s) => s.toolId != .highlighter),
+          ];
+    var start = 0;
+    while (start < ordered.length) {
+      final moving = active.contains(ordered[start]);
+      var end = start + 1;
+      while (end < ordered.length && active.contains(ordered[end]) == moving) {
+        end++;
+      }
+      yield Positioned.fill(
+        child: IgnorePointer(
+          child: RepaintBoundary(
+            child: CustomPaint(
+              painter: _SelectionRun(
+                painter,
+                ordered.sublist(start, end),
+                moving,
+              ),
+              isComplex: !moving,
+              willChange: moving,
+            ),
+          ),
+        ),
+      );
+      start = end;
+    }
+  }
+
   final CustomPainter? background;
   final Widget child;
 
@@ -370,12 +430,15 @@ class InkLayers extends StatelessWidget {
         RepaintBoundary(
           child: CustomPaint(
             painter: background,
-            foregroundPainter: painter,
+            foregroundPainter: selected.isEmpty ? painter : null,
             isComplex: true,
             child: child,
           ),
         ),
-        if (painter.currentStroke != null)
+        if (selected.isNotEmpty) ..._runs(),
+        if (painter.currentStroke != null ||
+            painter.currentSelection != null ||
+            selected.isNotEmpty)
           Positioned.fill(
             child: IgnorePointer(
               child: RepaintBoundary(

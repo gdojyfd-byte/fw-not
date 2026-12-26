@@ -131,6 +131,13 @@ class Canvas extends StatelessWidget {
                           currentStrokeDetectedShape:
                               currentStrokeDetectedShape,
                           currentSelection: currentSelection,
+                          selectedInk: switch (currentTool) {
+                            Select(:final doneSelecting, :final selectResult)
+                                when doneSelecting &&
+                                    selectResult.pageIndex == pageIndex =>
+                              selectResult.strokes,
+                            _ => const [],
+                          },
                           setAsBackground: setAsBackground,
                           currentToolIsSelect:
                               currentTool.toolId == ToolId.select,

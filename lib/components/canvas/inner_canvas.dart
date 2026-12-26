@@ -28,6 +28,7 @@ class InnerCanvas extends StatefulWidget {
     required this.currentStroke,
     required this.currentStrokeDetectedShape,
     required this.currentSelection,
+    this.selectedInk = const [],
     this.setAsBackground,
     this.onRenderObjectChange,
     required this.currentToolIsSelect,
@@ -44,6 +45,7 @@ class InnerCanvas extends StatefulWidget {
   final Stroke? currentStroke;
   final RecognizedUnistroke? currentStrokeDetectedShape;
   final SelectResult? currentSelection;
+  final List<Stroke> selectedInk;
   final void Function(EditorImage image)? setAsBackground;
   final ValueChanged<RenderObject>? onRenderObjectChange;
 
@@ -113,6 +115,7 @@ class _InnerCanvasState extends State<InnerCanvas> {
         : null;
 
     return InkLayers(
+      selected: widget.selectedInk,
       background: CanvasBackgroundPainter(
         invert: invert,
         backgroundColor: () {
