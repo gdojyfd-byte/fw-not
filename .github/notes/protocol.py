@@ -126,7 +126,7 @@ def followup(task, body, last, approved):
     return mode, approved + "\n" + previous + "\nYanıt: " + reply
 
 
-def progress(role, *, stuck=False, report=""):
+def progress(role, *, stuck=False, report="", reason=""):
     rows = []
     for name in ROLES:
         if role == ROLES[0] and name != role:
@@ -134,7 +134,8 @@ def progress(role, *, stuck=False, report=""):
         state = "tamam" if report or ROLES.index(name) < ROLES.index(role) else "bekliyor"
         if name == role and not report:
             state = "takıldı" if stuck else "çalışıyor"
-        rows.append(f"{name} | {state}")
+        note = " | " + plain(reason, 120) if name == role and stuck and reason else ""
+        rows.append(f"{name} | {state}" + note)
     body = "```fallweiss-ilerleme\n" + "\n".join(rows) + "\n```"
     if report:
         require(len(report.encode()) <= 2400 and "```" not in plain(report, 2400))
