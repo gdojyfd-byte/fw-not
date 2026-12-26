@@ -97,7 +97,7 @@ abstract class EditorExporter {
 
                     /// Whether we need to fill the shape, or draw its stroke
                     final bool shouldFillShape;
-                    if (stroke is CircleStroke) {
+                    if (stroke is CircleStroke && stroke.geometry == null) {
                       shouldFillShape = false;
                       pdfGraphics.drawEllipse(
                         stroke.center.dx,

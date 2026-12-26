@@ -126,11 +126,18 @@ settings:
     shapeRecognitionDelay: Shape recognition delay
     holdToStraighten: Hold to straighten
     holdShapes: Hold to draw shapes
+    circleSelect: Circle to select
+    drawingRecorder: Drawing recorder (preview)
+    shareRecording: Share recording
+    lassoHints: Recognition hints
+    circleErase: Strike through a circle to erase
     editShapes: Hold to edit shapes
     autoStraightenLines: Auto straighten lines
     customDataDir: Custom Saber folder
     sentry: Error reporting
   prefDescriptions:
+    drawingRecorder: Only the last 20 strokes are kept in memory, including position, time and pressure. Turning this off or closing the app clears the recording.
+    emptyRecording: Draw a stroke first.
     hyperlegibleFont: Increases legibility for users with low vision
     allowInsecureConnections: (Not recommended) Allow Saber to connect to servers with self-signed/untrusted certificates
     preferGreyscale: For e-ink displays
@@ -167,6 +174,11 @@ settings:
   accentColorPicker:
     pickAColor: Pick a color
   systemLanguage: Auto
+  dockCorners:
+  - Top left
+  - Top right
+  - Bottom right
+  - Bottom left
   axisDirections:
   - Top
   - Right
@@ -275,6 +287,9 @@ update:
   downloadNotAvailableYet: The download isn't available yet for your platform. Please check back shortly.
 editor:
   toolbar:
+    lassoTouch: Select touched
+    lassoInside: Select inside
+    moveDock: Drag to move the toolbar
     toggleColors: Toggle colors (Ctrl C)
     select: Select
     toggleEraser: Toggle eraser (Ctrl E)
@@ -295,6 +310,21 @@ editor:
     laserPointer: Laser pointer
   penOptions:
     size: Size
+    natural: Natural
+    fountain: Fountain
+    sharpness: Tip sharpness
+    liveliness: Liveliness
+    sensitivity: Pressure sensitivity
+    stability: Stroke stabilization
+    reset: Reset to defaults
+    drawHold: Draw and hold
+    cursor: Cursor
+    matchPen: Match pen
+    fixed: Fixed
+    diameter: Diameter
+    cursorBlack: Black
+    inkColor: Pen color
+    opacity: Opacity
   colors:
     colorPicker: Color picker
     customBrightnessHue: Custom $b $h
@@ -329,7 +359,52 @@ editor:
     setAsBackground: Set as background
     removeAsBackground: Remove as background
     delete: Delete
+  fwSelection:
+    lasso: Lasso
+    form: Shape
+    free: Freehand
+    rect: Rectangle
+    rule: Selection rule
+    include: Include locked items
+    capture: Capture screenshot
+    types: Select these
+    pens: Fountain and ballpoint
+    pencil: Pencil
+    marker: Highlighter
+    shape: Shape
+    photo: Image
+    color: Color
+    width: Thickness
+    angle: Angle
+    correct: Recognize shape
+    more: More
+    flipX: Flip horizontally
+    flipY: Flip vertically
+    front: Bring to front
+    back: Send to back
+    ratio: Keep aspect ratio
+    copy: Copy
+    cut: Cut
+    lock: Lock
+    unlock: Unlock
+    group: Group
+    ungroup: Ungroup
+    share: Share as image
+    blocked: The format cannot rotate or flip images or rotate legacy rectangles.
+    locked: Locked items can only be copied or unlocked.
+    failed: Could not complete action
+    copied: Copied
+    noShape: Shape not recognized
   selectionBar:
+    editPoints: Edit points
+    lassoOpen: Circle did not close
+    lassoSmall: Circle too small
+    lassoMoved: Pen moved
+    lassoEmpty: No content
+    lassoCurved: Line too curved
+    lassoShort: Line did not extend past the circle
+    lassoLate: 8 seconds elapsed
+    erased: Content deleted
     delete: Delete
     duplicate: Duplicate
   menu:

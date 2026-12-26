@@ -51,7 +51,7 @@ void main() {
       );
 
       // undo the drawing
-      await tester.tap(find.byIcon(Icons.undo));
+      await tester.tap(find.byTooltip(t.editor.toolbar.undo));
       await tester.pumpAndSettle();
       expect(
         getSavingState(),
@@ -94,7 +94,7 @@ void main() {
         reason: 'Saving state should be "saved" after saving the file',
       );
 
-      await tester.tap(find.byIcon(Icons.undo));
+      await tester.tap(find.byTooltip(t.editor.toolbar.undo));
       await tester.pumpAndSettle();
       expect(
         getSavingState(),

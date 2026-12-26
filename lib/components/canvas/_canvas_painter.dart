@@ -16,7 +16,7 @@ import 'package:saber/data/tools/select.dart';
 import 'package:saber/data/tools/shape_pen.dart';
 
 class CanvasPainter extends CustomPainter {
-  const new({
+  new({
     super.repaint,
     this.invert = false,
     required this.strokes,
@@ -30,8 +30,10 @@ class CanvasPainter extends CustomPainter {
     required this.totalPages,
     required this.currentScale,
     required this.defaultTextStyle,
-  });
+  }) : strokeCount = strokes.length;
 
+  // The page mutates the list in place, so retain the previous count.
+  final int strokeCount;
   final bool invert;
   final List<Stroke> strokes;
   final List<LaserStroke> laserStrokes;
@@ -47,10 +49,40 @@ class CanvasPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    _paintInk(canvas, size, strokes);
+    // Keep idle pages and exports on the original, single paint pass.
+    if (currentStroke == null && currentSelection == null)
+      paintOverlay(canvas, size);
+  }
+
+  void _paintInk(Canvas canvas, Size size, List<Stroke> strokes) {
     final canvasRect = Offset.zero & size;
 
-    _drawHighlighterStrokes(canvas, canvasRect);
-    _drawNonHighlighterStrokes(canvas);
+    if (strokes.any((s) => s.layer != null)) {
+      // Keep adjacent highlighters in a shared blend layer after reordering.
+      var start = 0;
+      while (start < strokes.length) {
+        final marker = strokes[start].toolId == .highlighter;
+        var end = start + 1;
+        while (end < strokes.length &&
+            (strokes[end].toolId == .highlighter) == marker) {
+          end++;
+        }
+        final run = strokes.getRange(start, end);
+        if (marker) {
+          _drawHighlighterStrokes(canvas, canvasRect, run);
+        } else {
+          _drawNonHighlighterStrokes(canvas, run);
+        }
+        start = end;
+      }
+    } else {
+      _drawHighlighterStrokes(canvas, canvasRect, strokes);
+      _drawNonHighlighterStrokes(canvas, strokes);
+    }
+  }
+
+  void paintOverlay(Canvas canvas, Size size) {
     for (final stroke in laserStrokes) _drawLaserStroke(canvas, stroke);
     _drawCurrentStroke(canvas);
     _drawDetectedShape(canvas);
@@ -60,14 +92,12 @@ class CanvasPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(CanvasPainter oldDelegate) {
-    return false ||
-        // Current stroke is being drawn, so always repaint if present
-        (currentStroke != null || oldDelegate.currentStroke != null) ||
-        // Laser strokes are always fading out, so always repaint if present
-        (laserStrokes.isNotEmpty || oldDelegate.laserStrokes.isNotEmpty) ||
-        // Check for any other changes
+    return (currentStroke == null) != (oldDelegate.currentStroke == null) ||
+        laserStrokes.isNotEmpty ||
+        oldDelegate.laserStrokes.isNotEmpty ||
         invert != oldDelegate.invert ||
-        strokes.length != oldDelegate.strokes.length ||
+        strokeCount != oldDelegate.strokeCount ||
+        strokes != oldDelegate.strokes ||
         currentSelection != oldDelegate.currentSelection ||
         primaryColor != oldDelegate.primaryColor ||
         page != oldDelegate.page ||
@@ -77,7 +107,11 @@ class CanvasPainter extends CustomPainter {
         currentScale != oldDelegate.currentScale;
   }
 
-  void _drawHighlighterStrokes(Canvas canvas, Rect canvasRect) {
+  void _drawHighlighterStrokes(
+    Canvas canvas,
+    Rect canvasRect,
+    Iterable<Stroke> strokes,
+  ) {
     final layerPaint = Paint()
       ..blendMode = invert ? BlendMode.lighten : BlendMode.darken
       ..color = Colors.white.withAlpha(Highlighter.alpha);
@@ -104,17 +138,13 @@ class CanvasPainter extends CustomPainter {
     if (needToRestoreCanvasLayer) canvas.restore();
   }
 
-  void _drawNonHighlighterStrokes(Canvas canvas) {
+  void _drawNonHighlighterStrokes(Canvas canvas, Iterable<Stroke> strokes) {
     late final paint = Paint();
 
     for (final stroke in strokes) {
       if (stroke.toolId == .highlighter) continue;
 
-      var color = stroke.color.withInversion(invert);
-      if (currentSelection?.strokes.contains(stroke) ?? false) {
-        color = Color.lerp(color, primaryColor, 0.5)!;
-      }
-
+      final color = stroke.color.withInversion(invert);
       paint.color = color;
       paint.shader = null;
       paint.maskFilter = null;
@@ -138,7 +168,7 @@ class CanvasPainter extends CustomPainter {
         ..style = .stroke
         ..strokeWidth = stroke.options.size;
 
-      if (stroke is CircleStroke) {
+      if (stroke is CircleStroke && stroke.geometry == null) {
         canvas.drawCircle(stroke.center, stroke.radius, shapePaint);
       } else if (stroke is RectangleStroke) {
         final strokeSize = stroke.options.size;
@@ -175,7 +205,7 @@ class CanvasPainter extends CustomPainter {
     }
 
     // Current stroke always uses high quality
-    canvas.drawPath(currentStroke!.highQualityPath, paint);
+    currentStroke!.paintLive(canvas, paint);
   }
 
   void _drawLaserStroke(Canvas canvas, LaserStroke stroke) {
@@ -231,6 +261,16 @@ class CanvasPainter extends CustomPainter {
   void _drawSelection(Canvas canvas) {
     if (currentSelection == null) return;
 
+    if (currentSelection!.orbit) {
+      canvas.drawPath(
+        currentSelection!.path,
+        Paint()
+          ..color = invert ? const Color(0xffc9b8ff) : const Color(0xff7144cf)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5 / currentScale,
+      );
+      return;
+    }
     // draw translucent fill
     canvas.drawPath(
       currentSelection!.path,
@@ -240,7 +280,9 @@ class CanvasPainter extends CustomPainter {
     // draw dashed stroke
     canvas.drawPath(
       dashPath(
-        currentSelection!.path,
+        // Close a paint-only copy. The next sample must still extend the
+        // original freehand contour from its last point.
+        Path.from(currentSelection!.path)..close(),
         dashArray: CircularIntervalList([10, 10]),
       ),
       Paint()
@@ -298,4 +340,116 @@ class CanvasPainter extends CustomPainter {
     < _zoomThreshold => stroke.lowQualityPath,
     _ => stroke.highQualityPath,
   };
+}
+
+/// Only this boundary is dirtied by a pen sample. Non-ink changes (selection,
+/// laser, undo) still repaint both layers from the page notifier.
+class LiveInkPainter extends CustomPainter {
+  new(this.base) : super(repaint: Listenable.merge([base, base.page.liveInk]));
+  final CanvasPainter base;
+
+  @override
+  void paint(Canvas canvas, Size size) => base.paintOverlay(canvas, size);
+
+  @override
+  bool shouldRepaint(LiveInkPainter oldDelegate) => true;
+}
+
+/// Retain static runs on both sides of a selection, preserving page order.
+class _SelectionRun extends CustomPainter {
+  new(this.base, this.strokes, bool moving)
+    : super(
+        repaint: moving ? Listenable.merge([base, base.page.liveInk]) : base,
+      );
+  final CanvasPainter base;
+  final List<Stroke> strokes;
+
+  @override
+  void paint(Canvas canvas, Size size) => base._paintInk(canvas, size, strokes);
+
+  @override
+  bool shouldRepaint(_SelectionRun oldDelegate) => true;
+}
+
+class InkLayers extends StatelessWidget {
+  const new({
+    super.key,
+    required this.painter,
+    this.selected = const [],
+    required this.background,
+    required this.child,
+  });
+  final CanvasPainter painter;
+  final List<Stroke> selected;
+
+  Iterable<Widget> _runs() sync* {
+    final active = selected.toSet();
+    final ink = painter.strokes;
+    // Without explicit layers the page paints all highlighters first.
+    final ordered = ink.any((s) => s.layer != null)
+        ? ink
+        : [
+            ...ink.where((s) => s.toolId == .highlighter),
+            ...ink.where((s) => s.toolId != .highlighter),
+          ];
+    var start = 0;
+    while (start < ordered.length) {
+      final moving = active.contains(ordered[start]);
+      var end = start + 1;
+      while (end < ordered.length && active.contains(ordered[end]) == moving) {
+        end++;
+      }
+      yield Positioned.fill(
+        child: IgnorePointer(
+          child: RepaintBoundary(
+            child: CustomPaint(
+              painter: _SelectionRun(
+                painter,
+                ordered.sublist(start, end),
+                moving,
+              ),
+              isComplex: !moving,
+              willChange: moving,
+            ),
+          ),
+        ),
+      );
+      start = end;
+    }
+  }
+
+  final CustomPainter? background;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => RepaintBoundary(
+    child: Stack(
+      alignment: Alignment.topLeft,
+      clipBehavior: Clip.none,
+      children: [
+        RepaintBoundary(
+          child: CustomPaint(
+            painter: background,
+            foregroundPainter: selected.isEmpty ? painter : null,
+            isComplex: true,
+            child: child,
+          ),
+        ),
+        if (selected.isNotEmpty) ..._runs(),
+        if (painter.currentStroke != null ||
+            painter.currentSelection != null ||
+            selected.isNotEmpty)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: RepaintBoundary(
+                child: CustomPaint(
+                  painter: LiveInkPainter(painter),
+                  willChange: true,
+                ),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
 }

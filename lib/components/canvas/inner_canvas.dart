@@ -28,6 +28,7 @@ class InnerCanvas extends StatefulWidget {
     required this.currentStroke,
     required this.currentStrokeDetectedShape,
     required this.currentSelection,
+    this.selectedInk = const [],
     this.setAsBackground,
     this.onRenderObjectChange,
     required this.currentToolIsSelect,
@@ -44,6 +45,7 @@ class InnerCanvas extends StatefulWidget {
   final Stroke? currentStroke;
   final RecognizedUnistroke? currentStrokeDetectedShape;
   final SelectResult? currentSelection;
+  final List<Stroke> selectedInk;
   final void Function(EditorImage image)? setAsBackground;
   final ValueChanged<RenderObject>? onRenderObjectChange;
 
@@ -112,87 +114,86 @@ class _InnerCanvasState extends State<InnerCanvas> {
           )
         : null;
 
-    return RepaintBoundary(
-      child: CustomPaint(
-        painter: CanvasBackgroundPainter(
-          invert: invert,
-          backgroundColor: () {
-            if (page.backgroundImage != null) {
-              return Colors.white;
-            } else {
-              return backgroundColor;
-            }
-          }(),
-          backgroundPattern: () {
-            if (page.backgroundImage != null) {
-              return CanvasBackgroundPattern.none;
-            } else {
-              return widget.coreInfo.backgroundPattern;
-            }
-          }(),
-          lineHeight: widget.coreInfo.lineHeight,
-          lineThickness: widget.coreInfo.lineThickness,
-          primaryColor: primaryColor,
-          secondaryColor: secondaryColor,
-        ),
-        foregroundPainter: CanvasPainter(
-          repaint: widget.redrawPageListenable,
-          invert: invert,
-          strokes: page.strokes,
-          laserStrokes: page.laserStrokes,
-          currentStroke: widget.currentStroke,
-          currentSelection: widget.currentSelection,
-          primaryColor: primaryColor,
-          page: page,
-          showPageIndicator: widget.showPageIndicator,
-          pageIndex: widget.pageIndex,
-          totalPages: widget.coreInfo.pages.length,
-          currentScale: widget.currentScale,
-          defaultTextStyle: theme.textTheme.bodyMedium!,
-        ),
-        isComplex: true,
-        willChange: true,
-        child: SizedBox(
-          width: widget.width,
-          height: widget.height,
-          child: DeferredPointerHandler(
-            child: Stack(
-              children: [
-                if (page.backgroundImage != null)
-                  CanvasImage(
-                    filePath: widget.coreInfo.filePath,
-                    image: page.backgroundImage!,
-                    pageSize: Size(widget.width, widget.height),
-                    setAsBackground: null,
-                    isBackground: true,
-                    readOnly: true,
-                  ),
-                Positioned(
-                  top: 0,
-                  left: 0,
-                  width: widget.width,
-                  height: widget.height,
-                  child: IgnorePointer(
-                    ignoring: widget.coreInfo.readOnly || !widget.textEditing,
-                    child: quillEditor,
-                  ),
+    return InkLayers(
+      selected: widget.selectedInk,
+      background: CanvasBackgroundPainter(
+        invert: invert,
+        backgroundColor: () {
+          if (page.backgroundImage != null) {
+            return Colors.white;
+          } else {
+            return backgroundColor;
+          }
+        }(),
+        backgroundPattern: () {
+          if (page.backgroundImage != null) {
+            return CanvasBackgroundPattern.none;
+          } else {
+            return widget.coreInfo.backgroundPattern;
+          }
+        }(),
+        lineHeight: widget.coreInfo.lineHeight,
+        lineThickness: widget.coreInfo.lineThickness,
+        primaryColor: primaryColor,
+        secondaryColor: secondaryColor,
+      ),
+      painter: CanvasPainter(
+        repaint: widget.redrawPageListenable,
+        invert: invert,
+        strokes: page.strokes,
+        laserStrokes: page.laserStrokes,
+        currentStroke: widget.currentStroke,
+        currentSelection: widget.currentSelection,
+        primaryColor: primaryColor,
+        page: page,
+        showPageIndicator: widget.showPageIndicator,
+        pageIndex: widget.pageIndex,
+        totalPages: widget.coreInfo.pages.length,
+        currentScale: widget.currentScale,
+        defaultTextStyle: theme.textTheme.bodyMedium!,
+      ),
+      child: SizedBox(
+        width: widget.width,
+        height: widget.height,
+        child: DeferredPointerHandler(
+          child: Stack(
+            children: [
+              if (page.backgroundImage != null)
+                CanvasImage(
+                  filePath: widget.coreInfo.filePath,
+                  image: page.backgroundImage!,
+                  pageSize: Size(widget.width, widget.height),
+                  setAsBackground: null,
+                  isBackground: true,
+                  readOnly: true,
                 ),
-                for (int i = 0; i < page.images.length; i++)
-                  CanvasImage(
-                    filePath: widget.coreInfo.filePath,
-                    image: page.images[i],
-                    pageSize: Size(widget.width, widget.height),
-                    setAsBackground: widget.setAsBackground,
-                    readOnly:
-                        widget.coreInfo.readOnly || !widget.currentToolIsSelect,
-                    selected:
-                        widget.currentSelection?.images.contains(
-                          page.images[i],
-                        ) ??
-                        false,
-                  ),
-              ],
-            ),
+              Positioned(
+                top: 0,
+                left: 0,
+                width: widget.width,
+                height: widget.height,
+                child: IgnorePointer(
+                  ignoring: widget.coreInfo.readOnly || !widget.textEditing,
+                  child: quillEditor,
+                ),
+              ),
+              for (int i = 0; i < page.images.length; i++)
+                CanvasImage(
+                  filePath: widget.coreInfo.filePath,
+                  image: page.images[i],
+                  pageSize: Size(widget.width, widget.height),
+                  setAsBackground: widget.setAsBackground,
+                  readOnly:
+                      widget.coreInfo.readOnly ||
+                      page.images[i].locked ||
+                      !widget.currentToolIsSelect,
+                  selected:
+                      widget.currentSelection?.images.contains(
+                        page.images[i],
+                      ) ??
+                      false,
+                ),
+            ],
           ),
         ),
       ),

@@ -37,13 +37,13 @@ void main() {
 
     IconButton getUndoBtn() => tester.widget<IconButton>(
       find.ancestor(
-        of: find.byIcon(Icons.undo),
+        of: find.byTooltip(t.editor.toolbar.undo),
         matching: find.byType(IconButton),
       ),
     );
     IconButton getRedoBtn() => tester.widget<IconButton>(
       find.ancestor(
-        of: find.byIcon(Icons.redo),
+        of: find.byTooltip(t.editor.toolbar.redo),
         matching: find.byType(IconButton),
       ),
     );
@@ -64,7 +64,7 @@ void main() {
     );
 
     // undo
-    await tester.tap(find.byIcon(Icons.undo));
+    await tester.tap(find.byTooltip(t.editor.toolbar.undo));
     await tester.pump();
     expect(editorState.coreInfo.pages.first.strokes, hasLength(0));
     expect(
@@ -74,7 +74,7 @@ void main() {
     );
 
     // redo
-    await tester.tap(find.byIcon(Icons.redo));
+    await tester.tap(find.byTooltip(t.editor.toolbar.redo));
     await tester.pump();
     expect(editorState.coreInfo.pages.first.strokes, hasLength(1));
     expect(
@@ -84,7 +84,7 @@ void main() {
     );
 
     // undo, then draw again
-    await tester.tap(find.byIcon(Icons.undo));
+    await tester.tap(find.byTooltip(t.editor.toolbar.undo));
     await tester.pump();
     expect(editorState.coreInfo.pages.first.strokes, hasLength(0));
     await drawOnEditor(tester);
