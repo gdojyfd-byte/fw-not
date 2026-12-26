@@ -129,21 +129,19 @@ class _SelectionFrameState extends State<SelectionFrame> {
       final overlay = context.findRenderObject()! as RenderBox;
       Offset local(Offset p) => overlay.globalToLocal(box.localToGlobal(p));
       final ink = widget.result.bounds;
-      final frame = Rect.fromPoints(
+      final extent = Rect.fromPoints(
         local(ink.topLeft),
         local(ink.bottomRight),
       ).inflate(6);
       final hidden = changed || _settle != null;
+      final dock = DockLayout.of(context);
+      final frame = SelectionLayout.visibleFrame(extent, limits.biggest, dock);
       final layout = SelectionLayout(
         limits.biggest,
         frame,
-        DockLayout.of(context),
-        widget.result.canRotate
-            ? Rect.fromCenter(
-                center: frame.topCenter - const Offset(0, 46),
-                width: 44,
-                height: 44,
-              )
+        dock,
+        widget.result.canRotate && !widget.result.locked
+            ? SelectionLayout.rotateTarget(limits.biggest, frame, dock)
             : null,
       );
       const color = FloatingDock.purple;
@@ -197,7 +195,7 @@ class _SelectionFrameState extends State<SelectionFrame> {
       );
       bool edge(Alignment h) => h != rotate && (h.x == 0 || h.y == 0);
       double dot(Alignment h) => h == rotate
-          ? 30
+          ? 22
           : edge(h)
           ? 7
           : 10;
@@ -271,7 +269,7 @@ class _SelectionFrameState extends State<SelectionFrame> {
                                       '↻',
                                       style: TextStyle(
                                         color: Colors.white,
-                                        fontSize: 19,
+                                        fontSize: 15,
                                         height: 1,
                                       ),
                                     ),
@@ -283,8 +281,8 @@ class _SelectionFrameState extends State<SelectionFrame> {
                     ),
                   if (changed && handle == rotate)
                     Positioned(
-                      left: frame.center.dx + 26,
-                      top: frame.top - 60,
+                      left: layout.rotation?.left ?? frame.center.dx,
+                      top: (layout.rotation?.top ?? frame.center.dy) - 20,
                       child: Material(
                         color: FloatingDock.surface,
                         child: Text(

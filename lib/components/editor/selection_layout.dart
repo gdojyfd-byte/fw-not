@@ -9,6 +9,55 @@ class SelectionLayout {
   final Rect frame, dock;
   final Rect? rotation;
 
+  /// When the page is zoomed so far that neither end of an axis is
+  /// reachable, keep the frame controls on the visible part of the ink.
+  /// Transforms still use the complete page-space bounds.
+  static Rect visibleFrame(Rect ink, Size size, Rect dock) {
+    final viewport = Offset.zero & size;
+    if (!ink.overlaps(viewport)) return ink;
+    final areas = _outside(viewport, dock.isEmpty ? dock : dock.inflate(4));
+    final room = areas.reduce(
+      (a, b) => a.width * a.height > b.width * b.height ? a : b,
+    );
+    final horizontal =
+        ink.left < room.left && ink.right > room.right && room.width > 120;
+    final vertical =
+        ink.top < room.top && ink.bottom > room.bottom && room.height > 180;
+    return Rect.fromLTRB(
+      horizontal ? room.left + 22 : ink.left,
+      vertical ? room.top + 62 : ink.top,
+      horizontal ? room.right - 22 : ink.right,
+      vertical ? room.bottom - 56 : ink.bottom,
+    );
+  }
+
+  static Rect? rotateTarget(Size size, Rect frame, Rect dock) {
+    final viewport = (Offset.zero & size).deflate(2);
+    final corners = [
+      Alignment.bottomRight,
+      Alignment.bottomLeft,
+      Alignment.topRight,
+      Alignment.topLeft,
+    ];
+    for (final offset in [
+      const Offset(33, 33),
+      const Offset(46, 0),
+      const Offset(0, 46),
+    ]) {
+      for (final corner in corners) {
+        final p =
+            corner.withinRect(frame) +
+            Offset(corner.x * offset.dx, corner.y * offset.dy);
+        final r = Rect.fromCenter(center: p, width: 44, height: 44);
+        if (viewport.contains(r.topLeft) &&
+            viewport.contains(r.bottomRight) &&
+            !dock.overlaps(r))
+          return r;
+      }
+    }
+    return null;
+  }
+
   static Iterable<Rect> _outside(Rect area, Rect obstacle) sync* {
     if (!area.overlaps(obstacle) || obstacle.isEmpty) {
       yield area;

@@ -5,6 +5,25 @@ import 'package:saber/components/toolbar/dock_layout.dart';
 import 'package:saber/data/editor/dock_position.dart';
 
 void main() {
+  test(
+    'rotation prefers bottom right, falls back away from edges and dock',
+    () {
+      const size = Size(500, 400);
+      const frame = Rect.fromLTWH(200, 150, 100, 80);
+      final first = SelectionLayout.rotateTarget(size, frame, Rect.zero)!;
+      expect(first.size, const Size.square(44));
+      expect(first.left, greaterThan(frame.right));
+      expect(first.top, greaterThan(frame.bottom));
+      expect(
+        SelectionLayout.rotateTarget(size, frame, first)!.right,
+        lessThan(frame.left),
+      );
+      final nearEdge = frame.shift(const Offset(195, 165));
+      final other = SelectionLayout.rotateTarget(size, nearEdge, Rect.zero)!;
+      expect(other.right, lessThan(nearEdge.left));
+      expect(other.bottom, lessThan(nearEdge.top));
+    },
+  );
   const menu = Size(322, 46);
   test('selection menu prefers centered above, then below', () {
     for (final y in [10.0, 220.0, 470.0]) {

@@ -367,6 +367,48 @@ void main() {
     ); // Expire the canvas HUD timer.
   });
 
+  testGoldens('a selection larger than the viewport can move and resize', (
+    tester,
+  ) async {
+    final editor = await open(tester);
+    final page = editor.coreInfo.pages.first,
+        box = editor.coreInfo.pages.first.renderBox!;
+    final screen = tester.getRect(find.byType(Editor)).inflate(200);
+    final stroke = mark(page, [
+      box.globalToLocal(screen.topLeft),
+      box.globalToLocal(screen.bottomRight),
+    ]);
+    page.strokes.add(stroke);
+    final select = Select.currentSelect;
+    editor.currentTool = select;
+    select.selectResult = SelectResult(
+      pageIndex: 0,
+      pageIndexStart: 0,
+      strokes: [stroke],
+      images: [],
+      path: Path()..addRect(stroke.sampleBounds),
+    );
+    select.doneSelecting = true;
+    tester.element(find.byType(Editor)).markNeedsBuild();
+    await tester.pumpAndSettle();
+    final start = box.localToGlobal(stroke.firstPosition);
+    await tester.drag(
+      find.byKey(const ValueKey('selection-null')),
+      const Offset(26, 0),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      box.localToGlobal(stroke.firstPosition).dx,
+      closeTo(start.dx + 26, .01),
+    );
+    final width = stroke.sampleBounds.width;
+    await tester.drag(
+      find.byKey(ValueKey('selection-${Alignment.bottomRight}')),
+      const Offset(-40, -40),
+    );
+    await tester.pumpAndSettle();
+    expect(stroke.sampleBounds.width, lessThan(width));
+  });
   testGoldens('menu grouping, order, lock, clipboard and history', (
     tester,
   ) async {
