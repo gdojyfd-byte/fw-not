@@ -6,6 +6,7 @@ Ek görünüm testlerini `flutter test test/fw_panel_screenshots.dart` komutuyla
 
 | Ekran | Önce | Sonra |
 |---|---|---|
+| Üçgenin içine yazarken | ![Üçgenin içine yazarken · Önce](before/triangle.png) | ![Üçgenin içine yazarken · Sonra](after/triangle.png) |
 | Seçim ve döndürme | ![Seçim ve döndürme · Önce](before/selection.png) | ![Seçim ve döndürme · Sonra](after/selection.png) |
 | Köşeden boyutlandırma | ![Köşeden boyutlandırma · Önce](before/resize.png) | ![Köşeden boyutlandırma · Sonra](after/resize.png) |
 | Diğer işlemler | ![Diğer işlemler · Önce](before/more.png) | ![Diğer işlemler · Sonra](after/more.png) |

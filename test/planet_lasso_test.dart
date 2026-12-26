@@ -45,6 +45,25 @@ Stroke mark(EditorPage page, List<Offset> path, {ToolId tool = .fountainPen}) {
   return s;
 }
 
+Future<void> drawPen(
+  WidgetTester tester,
+  List<Offset> points, {
+  int wait = 0,
+}) async {
+  final g = await tester.startGesture(points.first, kind: .stylus);
+  for (final point in points.skip(1)) {
+    await g.moveTo(point);
+  }
+  await tester.pump(Duration(milliseconds: wait));
+  await g.up();
+  await tester.pump();
+}
+
+Finder get planet => find.descendant(
+  of: find.byType(PlanetLayer),
+  matching: find.byType(AnimatedBuilder),
+);
+
 class _CountedInk extends Stroke {
   new(EditorPage page, Offset p)
     : super(
@@ -476,7 +495,9 @@ void main() {
     expect(page.strokes, [a, b]);
     editor.currentTool = Pen.currentPen;
   });
-  testGoldens('hold orbit, restore pen, undo and edit points', (tester) async {
+  testGoldens('hold a fresh freehand orbit, restore pen and undo', (
+    tester,
+  ) async {
     final editor = await open(tester);
     final page = editor.coreInfo.pages.first;
     final box = page.renderBox!;
@@ -488,15 +509,22 @@ void main() {
       page,
       segment(local - Offset(r / 2, 0), local + Offset(r / 2, 0)),
     );
-    final boundary = mark(page, [])
-      ..setGeometry(HoldGeometry(.circle, [local], radii: Offset(r, r)));
     final partial = mark(page, [
       local - Offset(r * .9, 0),
       local - Offset(2 * r, 0),
     ]);
-    page.strokes.addAll([inside, partial, boundary]);
-    page.redrawStrokes();
-    await tester.pump();
+    page.strokes.addAll([inside, partial]);
+    await drawPen(tester, oval(center, 76 / 1.2));
+    final boundary = page.strokes.singleWhere(
+      (s) => s != inside && s != partial,
+    );
+    final creation = editor.history.peekUndo();
+    expect(boundary.geometry, isNull);
+    editor.undo();
+    expect(page.strokes, [inside, partial]);
+    editor.redo();
+    expect(page.strokes, contains(boundary));
+    await tester.pumpAndSettle();
     final pen = editor.currentTool;
     Future<TestGesture> press() => tester.startGesture(
       center + const Offset(76, 0),
@@ -507,18 +535,27 @@ void main() {
       stows.lassoHints.value = false;
     });
     for (final ms in [150, 310, 499, 149]) {
+      await tester.pump(PlanetLoop.writingPause);
       final tap = await press();
       await tester.pump(Duration(milliseconds: ms));
       await tap.moveBy(const Offset(1, 1));
       await tap.up();
       await tester.pumpAndSettle();
       expect(page.strokes.length, ms < 150 ? 4 : 3);
-      expect(editor.history.canUndo, ms < 150);
+      expect(
+        editor.history.peekUndo(),
+        ms < 150 ? isNot(same(creation)) : same(creation),
+      );
     }
     editor.undo();
     await tester.pumpAndSettle();
+    await tester.pump(PlanetLoop.writingPause);
     final early = await press();
-    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pump(const Duration(milliseconds: 199));
+    expect(planet, findsNothing);
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(planet, findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 50));
     await early.moveBy(const Offset(0, 4));
     await early.moveBy(const Offset(0, 11));
     await tester.pump();
@@ -533,6 +570,7 @@ void main() {
     editor.undo();
     await tester.pumpAndSettle();
     Future<void> select() async {
+      await tester.pump(PlanetLoop.writingPause);
       final g = await press();
       await g.moveBy(const Offset(0, 10));
       await tester.pump(const Duration(milliseconds: 499));
@@ -563,10 +601,9 @@ void main() {
     stows.lassoTouch.value = false;
     addTearDown(() => stows.lassoTouch.value = true);
     await select();
-    await tester.tap(find.byTooltip(t.editor.selectionBar.editPoints));
-    await tester.pumpAndSettle();
-    expect(find.byType(ShapeHandles), findsOneWidget);
-    expect(page.strokes, contains(boundary));
+    expect(find.byTooltip(t.editor.selectionBar.editPoints), findsNothing);
+    expect(find.byType(ShapeHandles), findsNothing);
+    expect(page.strokes, isNot(contains(boundary)));
   });
   testGoldens(
     'ordinary loop supports moving, copying and deleting only its contents',
@@ -583,16 +620,14 @@ void main() {
           center + const Offset(20, 0),
         ).map(box.globalToLocal).toList(),
       );
-      final loop = mark(
-        page,
-        points.map(box.globalToLocal).toList(),
-        tool: .ballpointPen,
-      );
-      page.strokes.addAll([loop, inner]);
-      page.redrawStrokes();
-      await tester.pump();
+      page.insertStroke(inner);
+      editor.currentTool = Pen.ballpointPen();
+      await drawPen(tester, points);
+      final loop = page.strokes.singleWhere((s) => s != inner);
+      expect(loop.toolId, ToolId.ballpointPen);
       final pen = editor.currentTool;
       Future<void> hold({bool touch = false}) async {
+        await tester.pump(PlanetLoop.writingPause);
         final g = await tester.startGesture(
           points.first + const Offset(15, 0),
           kind: touch ? PointerDeviceKind.touch : PointerDeviceKind.stylus,
@@ -618,6 +653,12 @@ void main() {
         stows.editorFingerDrawing.value = finger;
       });
       stows.editorFingerDrawing.value = true;
+      // 15 px is outside the pen tolerance but inside the finger tolerance.
+      await hold();
+      expect(editor.currentTool, pen);
+      expect(page.strokes, hasLength(3));
+      editor.undo();
+      await tester.pumpAndSettle();
       await hold(touch: true);
       expect(find.byTooltip(t.editor.selectionBar.editPoints), findsNothing);
       expect(page.strokes, [inner]);
@@ -638,6 +679,171 @@ void main() {
       await tester.pumpAndSettle();
       expect(page.strokes, [inner]);
       expect(editor.currentTool, pen);
+    },
+  );
+  for (final corrected in [false, true]) {
+    for (final kind in [
+      GeometryKind.triangle,
+      GeometryKind.square,
+      GeometryKind.circle,
+    ]) {
+      testGoldens('writing inside a $kind frame, corrected=$corrected', (
+        tester,
+      ) async {
+        final editor = await open(tester);
+        final page = editor.coreInfo.pages.first;
+        final c = tester.getCenter(find.byType(Editor));
+        final vertices = [
+          c + const Offset(-72, 72),
+          c + const Offset(72, 72),
+          if (kind == GeometryKind.triangle)
+            c - const Offset(0, 72)
+          else ...[
+            c + const Offset(72, -72),
+            c - const Offset(72, 72),
+          ],
+        ];
+        final points = kind == GeometryKind.circle
+            ? [
+                for (var i = 0; i <= 100; i++)
+                  c + Offset(72 * cos(i * pi / 50), 72 * sin(i * pi / 50)),
+              ]
+            : [
+                for (var i = 0; i < vertices.length; i++)
+                  ...segment(vertices[i], vertices[(i + 1) % vertices.length]),
+              ];
+        await drawPen(tester, points, wait: corrected ? 710 : 0);
+        final frame = page.strokes.single;
+        expect(frame.geometry?.kind, corrected ? kind : null);
+        if (corrected) expect(PlanetLoop.detect(frame, 1), isNull);
+        final edge = c + const Offset(0, 72);
+        // Start each mark near the bottom edge during continuous writing.
+        final marks = [
+          [const Offset(-18, -7), const Offset(-13, -25), const Offset(-8, -7)],
+          [const Offset(-4, -4)],
+          [const Offset(5, -7), const Offset(2, -3)],
+          [const Offset(7, -8), const Offset(19, -8)],
+          [const Offset(-26, -9), const Offset(26, -9)],
+          [const Offset(-6, -6), const Offset(5, -22)],
+          [const Offset(5, -6), const Offset(-6, -22)],
+        ];
+        for (final mark in marks) {
+          final count = page.strokes.length;
+          await drawPen(tester, mark.map((p) => edge + p).toList(), wait: 510);
+          expect(planet, findsNothing);
+          expect(find.byType(ShapeHandles), findsNothing);
+          expect(editor.currentTool, isA<Pen>());
+          expect(page.strokes, hasLength(count + 1));
+        }
+        await tester.pump(PlanetLoop.writingPause);
+        await drawPen(tester, [edge], wait: 300);
+        expect(page.strokes, hasLength(9));
+        final saved = [...page.strokes];
+        await drawPen(
+          tester,
+          segment(c - const Offset(110, 0), c + const Offset(110, 0)),
+        );
+        expect(page.strokes, containsAll(saved));
+        expect(page.strokes, hasLength(10));
+        await tester.pump(PlanetLoop.writingPause);
+        final g = await tester.startGesture(edge, kind: .stylus);
+        await tester.pump(const Duration(milliseconds: 220));
+        expect(planet, findsNothing);
+        await tester.pump(const Duration(milliseconds: 280));
+        expect(
+          find.byType(ShapeHandles),
+          corrected ? findsOneWidget : findsNothing,
+        );
+        expect(editor.currentTool, isA<Pen>());
+        await g.up();
+        await tester.pumpAndSettle();
+        expect(page.strokes, hasLength(corrected ? 10 : 11));
+      });
+    }
+  }
+  testGoldens(
+    'empty frame never arms erase or hold, even with a new dot and redo',
+    (tester) async {
+      final editor = await open(tester);
+      final page = editor.coreInfo.pages.first;
+      final c = tester.getCenter(find.byType(Editor));
+      final points = oval(c, 70);
+      await drawPen(tester, points);
+      final frame = page.strokes.single;
+      editor.undo();
+      editor.redo();
+      await tester.pump();
+      await drawPen(tester, [c]);
+      await drawPen(
+        tester,
+        segment(c - const Offset(120, 0), c + const Offset(120, 0)),
+      );
+      expect(page.strokes, hasLength(3));
+      expect(page.strokes, contains(frame));
+      await tester.pump(PlanetLoop.writingPause);
+      await drawPen(tester, [points.first], wait: 550);
+      expect(page.strokes, hasLength(4));
+      expect(editor.currentTool, isA<Pen>());
+      expect(planet, findsNothing);
+    },
+  );
+  testGoldens(
+    '799 ms after writing and reloaded boundaries keep ordinary pen input',
+    (tester) async {
+      final editor = await open(tester);
+      final page = editor.coreInfo.pages.first;
+      final c = tester.getCenter(find.byType(Editor));
+      final points = oval(c, 70);
+      await drawPen(tester, segment(c, c + const Offset(24, 0)));
+      final inner = page.strokes.single;
+      await drawPen(tester, points);
+      final boundary = page.strokes.singleWhere((s) => s != inner);
+      await tester.pump(const Duration(milliseconds: 799));
+      await drawPen(tester, [points.first], wait: 550);
+      expect(page.strokes, hasLength(3));
+      expect(editor.currentTool, isA<Pen>());
+      expect(planet, findsNothing);
+      editor.undo();
+      final loaded = Stroke.fromJson(
+        boundary.toJson(),
+        fileVersion: 13,
+        pageIndex: 0,
+        page: page,
+      );
+      expect(PlanetLoop.detect(loaded, 1), isNotNull);
+      page.strokes
+        ..clear()
+        ..addAll([loaded, inner]);
+      await tester.pump(PlanetLoop.writingPause);
+      await drawPen(tester, [points.first], wait: 550);
+      expect(page.strokes, hasLength(3));
+      expect(editor.currentTool, isA<Pen>());
+      expect(planet, findsNothing);
+    },
+  );
+  testGoldens(
+    'a corrected ring around prior writing can only open shape handles',
+    (tester) async {
+      final editor = await open(tester);
+      final page = editor.coreInfo.pages.first;
+      final c = tester.getCenter(find.byType(Editor));
+      final points = oval(c, 70);
+      await drawPen(tester, segment(c, c + const Offset(24, 0)));
+      await drawPen(tester, points, wait: 710);
+      expect(
+        page.strokes.any((s) => s.geometry?.kind == GeometryKind.ellipse),
+        isTrue,
+      );
+      await drawPen(
+        tester,
+        segment(c - const Offset(120, 0), c + const Offset(120, 0)),
+      );
+      expect(page.strokes, hasLength(3));
+      await tester.pump(PlanetLoop.writingPause);
+      await drawPen(tester, [points.first], wait: 510);
+      expect(planet, findsNothing);
+      expect(find.byType(ShapeHandles), findsOneWidget);
+      expect(page.strokes, hasLength(3));
     },
   );
   testGoldens('erase on lift, immediate writing, timed action and undo', (

@@ -44,7 +44,10 @@ class PlanetLoop {
   static const window = Duration(seconds: 8);
   static const undoDuration = Duration(seconds: 4);
   static const outside = 3.0;
-  static const hitRadius = 16.0;
+  static const penRadius = 8.0;
+  static const touchRadius = 16.0;
+  static const writingPause = Duration(milliseconds: 800);
+  static const previewDelay = Duration(milliseconds: 200);
   static const dotSize = 5.0;
   static const lineError = .15;
   static const turn = 290 * pi / 180;
@@ -57,7 +60,11 @@ class PlanetLoop {
   static final _boundaries = Expando<List<Offset>>();
 
   static PlanetLoop? detect(Stroke stroke, double scale, {List<Offset>? raw}) {
-    if (!pen(stroke.toolId) || scale <= 0 || stroke.isEmpty) return null;
+    if (stroke.geometry != null ||
+        !pen(stroke.toolId) ||
+        scale <= 0 ||
+        stroke.isEmpty)
+      return null;
     final source = raw ?? _boundaries[stroke];
     if (source == null && stroke.sampleBounds.shortestSide * scale < minimum)
       return null;

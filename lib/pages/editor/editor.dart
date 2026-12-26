@@ -382,8 +382,13 @@ class EditorState extends State<Editor> {
     _stopSelectionTimer();
     _shape = null;
     _hint = null;
-    if (historic is! HistoricAdd ||
-        !_incidentalDots.remove(historic.strokes.singleOrNull)) {
+    // Undo/redo of the circle must not restart its eight-second window.
+    final restored = switch (historic) {
+      HistoricAdd() => historic.strokes.singleOrNull,
+      HistoricDelete() => historic.strokes.singleOrNull,
+      _ => null,
+    };
+    if (restored != _armed?.stroke && !_incidentalDots.remove(restored)) {
       _disarm();
     }
     _hideUndo();
@@ -562,10 +567,19 @@ class EditorState extends State<Editor> {
   Timer? _pasteTimer;
   Timer? _selectionTimer;
   Timer? _orbitTap;
+  Timer? _orbitPreview;
+  Timer? _writingPause;
+  Duration? _penUp;
+
+  // Only a newly finished freehand stroke can earn this flag. History
+  // restores the same instance. A copy or a loaded note has no flag.
+  final _lassos = Expando<bool>();
   Duration? _orbitDown;
   static const _tapLimit = Duration(milliseconds: 150);
 
   void _clearOrbitTap() {
+    _orbitPreview?.cancel();
+    _orbitPreview = null;
     _orbitTap?.cancel();
     _orbitTap = null;
     _orbitDown = null;
@@ -586,7 +600,6 @@ class EditorState extends State<Editor> {
   final _incidentalDots = <Stroke>{};
   LassoIssue? _hint;
   Timer? _hintTimer;
-  Timer? _missTimer;
 
   void _showHint(LassoIssue issue) {
     if (!stows.lassoHints.value || !mounted || _erased != null) return;
@@ -612,7 +625,6 @@ class EditorState extends State<Editor> {
 
   Timer? _window;
   Pen? _returnPen;
-  PlanetLoop? _selectedLoop;
   HistoricDelete? _erased;
   Timer? _undoTimer;
 
@@ -627,7 +639,6 @@ class EditorState extends State<Editor> {
     Select.currentSelect.unselect();
     _currentTool = _returnPen!;
     _returnPen = null;
-    _selectedLoop = null;
     _effect?.clear();
   }
 
@@ -640,7 +651,6 @@ class EditorState extends State<Editor> {
     _disarm();
     _hint = null;
     _returnPen = currentTool as Pen;
-    _selectedLoop = loop;
     final select = Select.currentSelect;
     select.selectResult = contents.copyWith(orbit: true);
     select.doneSelecting = true;
@@ -649,32 +659,6 @@ class EditorState extends State<Editor> {
     history.recordChange(HistoricDelete(strokes: [loop.stroke], images: []));
     _effect?.complete(loop, contents, scale);
     autosaveAfterDelay();
-  }
-
-  void _editBoundary() {
-    final loop = _selectedLoop!;
-    final result = Select.currentSelect.selectResult;
-    final index = result.pageIndex;
-    final page = coreInfo.pages[index];
-    final shift = result.path.getBounds().center - loop.path.getBounds().center;
-    final boundary = loop.stroke;
-    final last = history.canUndo ? history.peekUndo() : null;
-    if (last is HistoricDelete && last.strokes.singleOrNull == boundary) {
-      undo();
-    } else {
-      _leaveOrbit();
-      final restored = boundary.copy()
-        ..page = page
-        ..pageIndex = index
-        ..shift(shift);
-      page.insertStroke(restored);
-      history.recordChange(HistoricAdd(strokes: [restored], images: []));
-      page.redrawStrokes();
-      autosaveAfterDelay();
-      setState(() => _shape = restored);
-      return;
-    }
-    setState(() => _shape = boundary);
   }
 
   void _hideUndo() {
@@ -722,6 +706,7 @@ class EditorState extends State<Editor> {
     final pending =
         enabled &&
         loop != null &&
+        loop.stroke.geometry == null &&
         (previous == loop.stroke || _incidentalDots.contains(previous)) &&
         page.strokes.contains(loop.stroke);
     history.recordChange(HistoricAdd(strokes: [stroke], images: []));
@@ -757,15 +742,15 @@ class EditorState extends State<Editor> {
     _disarm();
     if (inside == null) {
       page.insertStroke(stroke);
-      if (!enabled && !(pen && stows.circleSelect.value)) return;
-      final next = PlanetLoop.detect(
-        stroke,
-        scale,
-        raw: stroke.geometry == null ? raw : null,
-      );
+      if (!pen || stroke.geometry != null) return;
+      final next = PlanetLoop.detect(stroke, scale, raw: raw);
       if (next != null) {
         _hint = null;
-        if (enabled) {
+        // Evaluate the ink present now, independently of paint order.
+        // The erase gesture has its own stricter containment rule.
+        final selectable = _selectedContents(next, page) != null;
+        if (selectable) _lassos[stroke] = true;
+        if (enabled && next.contents(page, erase: true) != null) {
           _armed = next;
           _window = Timer(PlanetLoop.window, () {
             // With diagnostics on, retain the expired boundary only to
@@ -773,8 +758,7 @@ class EditorState extends State<Editor> {
             if (!stows.lassoHints.value) _disarm();
           });
         }
-        if (stows.lassoHints.value && _selectedContents(next, page) == null)
-          _showHint(.empty);
+        if (stows.lassoHints.value && !selectable) _showHint(.empty);
       } else if (issue != null) {
         _showHint(issue);
       } else if (stows.lassoHints.value &&
@@ -813,8 +797,6 @@ class EditorState extends State<Editor> {
     _pasteTimer?.cancel();
     _pasteTimer = null;
     if (_selectionTimer != null) _effect?.release();
-    _missTimer?.cancel();
-    _missTimer = null;
     _selectionTimer?.cancel();
     _selectionTimer = null;
     _selectionPointer = null;
@@ -908,6 +890,15 @@ class EditorState extends State<Editor> {
       }
       return;
     }
+    // Keep ordinary writing live, including a pause on an editable edge.
+    final up = _penUp;
+    if (up != null) {
+      final elapsed = event.timeStamp - up;
+      if (elapsed > Duration.zero
+          ? elapsed < PlanetLoop.writingPause
+          : _writingPause?.isActive == true)
+        return;
+    }
     if (_consumedHold ||
         Pen.currentStroke != null ||
         _shape != null ||
@@ -923,62 +914,41 @@ class EditorState extends State<Editor> {
     final box = page.renderBox!;
     final local = box.globalToLocal(event.position);
     final scale = box.getTransformTo(null).approxScale;
-    final tolerance = HoldConfig.hitRadius / scale;
-    final orbitTolerance = PlanetLoop.hitRadius / scale;
+    final touch = event.kind == .touch;
+    final tolerance =
+        (touch ? PlanetLoop.touchRadius : PlanetLoop.penRadius) / scale;
     PlanetLoop? orbit;
-    LassoIssue? miss;
     Stroke? target;
     for (final stroke in page.strokes.reversed) {
       if (stroke.locked) continue;
-      if (!PlanetLoop.pen(stroke.toolId) && stroke.editableGeometry == null)
-        continue;
-      if (!stroke.hitsInk(local, orbitTolerance)) continue;
-      if (stows.circleSelect.value) {
-        final loop = PlanetLoop.detect(stroke, scale);
-        if (loop != null && _selectedContents(loop, page) != null) {
-          orbit = loop;
-          target = stroke;
-          break;
-        }
-        if (stows.lassoHints.value &&
-            PlanetLoop.pen(stroke.toolId) &&
-            stroke.sampleBounds.shortestSide * scale >=
-                PlanetLoop.minimum * .6) {
-          miss ??= loop != null
-              ? LassoIssue.empty
-              : stroke.sampleBounds.shortestSide * scale < PlanetLoop.minimum
-              ? LassoIssue.small
-              : LassoIssue.open;
-        }
+      final shape = stows.editShapes.value && stroke.editableGeometry != null;
+      final candidate = stows.circleSelect.value && _lassos[stroke] == true;
+      if ((!shape && !candidate) || !stroke.hitsInk(local, tolerance)) continue;
+      if (shape) {
+        target = stroke;
+        break;
       }
-      if (stows.editShapes.value &&
-          stroke.editableGeometry != null &&
-          stroke.hitsInk(local, tolerance)) {
+      final loop = PlanetLoop.detect(stroke, scale);
+      if (loop != null && _selectedContents(loop, page) != null) {
+        orbit = loop;
         target = stroke;
         break;
       }
     }
     final hit = target;
-    if (hit == null && miss == null) return;
+    if (hit == null) return;
     if (orbit != null) {
-      _planetHold = PlanetHold(event.position, touch: event.kind == .touch);
+      _planetHold = PlanetHold(event.position, touch: touch);
       _effectKey = _planetLayers[page];
-      _effect?.hold(orbit, scale);
+      _orbitPreview = Timer(PlanetLoop.previewDelay, () {
+        _effect?.hold(orbit!, scale);
+      });
       _orbitDown = event.timeStamp;
       _orbitTap = Timer(_tapLimit, () {});
     }
     _selectionStart = event.position;
     _selectionPointer = event.pointer;
     _selectionStylus = event.kind == .stylus || event.kind == .invertedStylus;
-    if (hit == null) {
-      // A diagnostic must never hide the live stroke or consume a hold.
-      _planetHold = PlanetHold(event.position, touch: event.kind == .touch);
-      _missTimer = Timer(HoldConfig.selectionDelay, () {
-        _stopSelectionTimer();
-        _showHint(miss!);
-      });
-      return;
-    }
     _selectionTimer = Timer(HoldConfig.selectionDelay, () {
       _clearOrbitTap();
       _selectionTimer = null;
@@ -1009,6 +979,12 @@ class EditorState extends State<Editor> {
   }
 
   void _selectionMotion(PointerEvent event) {
+    if (event is PointerUpEvent &&
+        (event.kind == .stylus || event.kind == .invertedStylus)) {
+      _penUp = event.timeStamp;
+      _writingPause?.cancel();
+      _writingPause = Timer(PlanetLoop.writingPause, () => _penUp = null);
+    }
     final adjust = _adjust;
     if (adjust != null && event.pointer == adjust.down.pointer) {
       if (event is PointerMoveEvent) {
@@ -1030,7 +1006,7 @@ class EditorState extends State<Editor> {
           _planetHold?.moved(event.position) ??
           ((event.position - _selectionStart).distance > HoldConfig.jitter);
       if (!moved) return;
-      if (_planetHold != null && _missTimer == null) _showHint(.moved);
+      if (_planetHold != null) _showHint(.moved);
     } else if (event is PointerUpEvent &&
         _orbitDown != null &&
         Pen.currentStroke != null &&
@@ -1229,7 +1205,6 @@ class EditorState extends State<Editor> {
 
   Widget _selectionMenu() => SelectionBar(
     action: _selectionAction,
-    editPoints: _selectedLoop?.stroke.geometry != null ? _editBoundary : null,
     duplicateSelection: () {
       final select = currentTool as Select;
       if (!select.doneSelecting || select.selectResult.locked) return;
@@ -3034,6 +3009,7 @@ class EditorState extends State<Editor> {
 
   @override
   void dispose() {
+    _writingPause?.cancel();
     _holdLine?.cancel();
     _finishAdjustment();
     _stopSelectionTimer();

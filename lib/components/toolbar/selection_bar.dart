@@ -31,12 +31,10 @@ enum SelectionAction {
 class SelectionBar extends StatefulWidget {
   const new({
     super.key,
-    required this.editPoints,
     required this.duplicateSelection,
     required this.deleteSelection,
     required this.action,
   });
-  final VoidCallback? editPoints;
   final VoidCallback duplicateSelection, deleteSelection;
   final void Function(SelectionAction, num?) action;
   @override
@@ -89,7 +87,7 @@ class _SelectionBarState extends State<SelectionBar> {
     final editable = !s.locked, ink = editable && s.strokes.isNotEmpty;
     final accent = FwPanelTheme.label;
     final layout = SelectionMenuLayout.of(context);
-    final count = widget.editPoints == null ? 7 : 8;
+    const count = 7;
     final target = layout.bar(
       Size(
         count * 46.0,
@@ -182,8 +180,6 @@ class _SelectionBarState extends State<SelectionBar> {
           icon(b.duplicate, .copy, editable ? widget.duplicateSelection : null),
           icon(b.delete, .trash, editable ? widget.deleteSelection : null),
           menuButton(l.more, .more, 'more', editable),
-          if (widget.editPoints != null)
-            icon(b.editPoints, .pencil, editable ? widget.editPoints : null),
         ],
       ),
     );
@@ -206,11 +202,6 @@ class _SelectionBarState extends State<SelectionBar> {
           ),
           row(l.share, .share),
           if (points) row(b.editPoints, .points),
-          if (widget.editPoints != null && !points)
-            TextButton(
-              onPressed: widget.editPoints,
-              child: Text(b.editPoints, style: TextStyle(color: accent)),
-            ),
         ],
         if (tab == 'color')
           Wrap(
