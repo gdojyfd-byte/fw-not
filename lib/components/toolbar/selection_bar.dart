@@ -1,3 +1,6 @@
+import 'dart:ui' show PointerDeviceKind;
+
+import 'package:saber/components/editor/selection_layout.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/toolbar/dock_icon.dart';
 import 'package:saber/components/toolbar/floating_dock.dart';
@@ -43,6 +46,7 @@ class SelectionBar extends StatefulWidget {
 
 class _SelectionBarState extends State<SelectionBar> {
   var tab = '';
+  bool mouseHover = false;
   void open(String value) => setState(() => tab = value);
   void run(SelectionAction action, [num? value]) {
     open('');
@@ -59,20 +63,38 @@ class _SelectionBarState extends State<SelectionBar> {
       Colors.white,
       .52,
     )!;
-    Widget icon(String label, DockIcon glyph, VoidCallback? press) => Tooltip(
-      message: label,
-      triggerMode: TooltipTriggerMode.manual,
-      child: IconButton(
-        style: IconButton.styleFrom(
-          minimumSize: const Size.square(46),
-          padding: EdgeInsets.zero,
-          foregroundColor: Colors.white,
-          disabledForegroundColor: const Color(0xff837995),
-        ),
-        onPressed: press,
-        icon: DockGlyph(glyph),
-      ),
-    );
+    Widget icon(String label, DockIcon glyph, VoidCallback? press) =>
+        RawTooltip(
+          semanticsTooltip: label,
+          hoverDelay: const Duration(milliseconds: 500),
+          tooltipBuilder: (context, animation) => !mouseHover
+              ? const SizedBox.shrink()
+              : FadeTransition(
+                  opacity: animation,
+                  child: Material(
+                    color: FloatingDock.surface,
+                    borderRadius: BorderRadius.circular(8),
+                    child: Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: Text(
+                        label,
+                        style: const TextStyle(color: Colors.white),
+                      ),
+                    ),
+                  ),
+                ),
+          triggerMode: TooltipTriggerMode.manual,
+          child: IconButton(
+            style: IconButton.styleFrom(
+              minimumSize: const Size.square(46),
+              padding: EdgeInsets.zero,
+              foregroundColor: Colors.white,
+              disabledForegroundColor: const Color(0xff837995),
+            ),
+            onPressed: press,
+            icon: DockGlyph(glyph),
+          ),
+        );
     Widget row(
       String text,
       SelectionAction command, {
@@ -236,30 +258,69 @@ class _SelectionBarState extends State<SelectionBar> {
         ],
       ],
     );
-    return TapRegion(
-      onTapOutside: (_) {
-        if (tab != '') open('');
-      },
-      child: TweenAnimationBuilder<double>(
-        duration: MediaQuery.disableAnimationsOf(context)
-            ? Duration.zero
-            : const Duration(milliseconds: 160),
-        tween: Tween(begin: 0, end: 1),
-        builder: (context, value, child) =>
-            Opacity(opacity: value, child: child),
-        child: Material(
-          color: FloatingDock.surface,
-          child: SizedBox(
-            width: tab == '' ? (widget.editPoints == null ? 322 : 368) : 266,
-            child: SingleChildScrollView(
-              child: Padding(
-                padding: EdgeInsets.all(tab == '' ? 0 : 8),
-                child: body,
+    final layout = SelectionMenuLayout.of(context);
+    final target = layout.bar(
+      Size(
+        tab == '' ? (widget.editPoints == null ? 322 : 368) : 266,
+        tab != ''
+            ? 500
+            : !editable
+            ? 186
+            : !s.canRotate
+            ? 105
+            : 46,
+      ),
+    );
+    return Stack(
+      children: [
+        Positioned.fromRect(
+          rect: target,
+          child: Align(
+            alignment: target.bottom <= layout.frame.top
+                ? Alignment.bottomCenter
+                : Alignment.topCenter,
+            child: MouseRegion(
+              onHover: (event) {
+                final mouse =
+                    event.kind == PointerDeviceKind.mouse && event.buttons == 0;
+                if (mouse != mouseHover) setState(() => mouseHover = mouse);
+              },
+              onExit: (_) {
+                if (mouseHover) setState(() => mouseHover = false);
+              },
+              child: TapRegion(
+                onTapOutside: (_) {
+                  if (tab != '') open('');
+                },
+                child: TweenAnimationBuilder<double>(
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 150),
+                  tween: Tween(begin: 0, end: 1),
+                  builder: (context, value, child) =>
+                      Opacity(opacity: value, child: child),
+                  child: Material(
+                    borderRadius: BorderRadius.circular(18),
+                    clipBehavior: Clip.antiAlias,
+                    color: FloatingDock.surface,
+                    child: SizedBox(
+                      width: tab == ''
+                          ? (widget.editPoints == null ? 322 : 368)
+                          : 266,
+                      child: SingleChildScrollView(
+                        child: Padding(
+                          padding: EdgeInsets.all(tab == '' ? 0 : 8),
+                          child: body,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
         ),
-      ),
+      ],
     );
   }
 }

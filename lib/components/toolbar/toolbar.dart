@@ -9,7 +9,6 @@ import 'package:saber/components/toolbar/export_bar.dart';
 import 'package:saber/components/toolbar/floating_dock.dart';
 import 'package:saber/components/toolbar/lasso_options.dart';
 import 'package:saber/components/toolbar/pen_modal.dart';
-import 'package:saber/components/toolbar/selection_bar.dart';
 import 'package:saber/components/toolbar/toolbar_button.dart';
 import 'package:saber/data/editor/page.dart';
 import 'package:saber/data/extensions/color_extensions.dart';
@@ -42,11 +41,6 @@ class Toolbar extends StatefulWidget {
     required this.toggleFingerDrawing,
     required this.pickPhoto,
     required this.paste,
-    this.editPoints,
-    required this.action,
-    required this.ratio,
-    required this.duplicateSelection,
-    required this.deleteSelection,
     required this.exportAsSba,
     required this.exportAsPdf,
     required this.exportAsPng,
@@ -74,12 +68,6 @@ class Toolbar extends StatefulWidget {
   final VoidCallback pickPhoto;
 
   final VoidCallback paste;
-
-  final VoidCallback? editPoints;
-  final void Function(SelectionAction, num?) action;
-  final bool ratio;
-  final VoidCallback duplicateSelection;
-  final VoidCallback deleteSelection;
 
   final Future Function(BuildContext)? exportAsSba;
   final Future Function(BuildContext)? exportAsPdf;
@@ -194,16 +182,6 @@ class _ToolbarState extends State<Toolbar> {
       final Select select => select.getDominantStrokeColor(),
       _ => null,
     };
-
-    if (widget.currentTool != Select.currentSelect &&
-        toolOptionsType.value == .select)
-      toolOptionsType.value = .hide;
-    if (widget.currentTool == Select.currentSelect) {
-      // Enable selection bar only when selection is done
-      toolOptionsType.value = Select.currentSelect.doneSelecting
-          ? .select
-          : .hide;
-    }
 
     final labels = t.editor.toolbar;
     final editable = !widget.readOnly;
@@ -390,6 +368,7 @@ class _ToolbarState extends State<Toolbar> {
                   ),
           );
         }
+        if (widget.currentTool is Select) return null;
         return switch (toolOptionsType.value) {
           .hide => null,
           .pen => PenModal(
@@ -403,14 +382,6 @@ class _ToolbarState extends State<Toolbar> {
           .pencil => PenModal(
             getTool: () => Pencil.currentPencil,
             setTool: widget.setTool,
-          ),
-          .select => SelectionBar(
-            key: ObjectKey(Select.currentSelect.selectResult),
-            editPoints: widget.editPoints,
-            duplicateSelection: widget.duplicateSelection,
-            deleteSelection: widget.deleteSelection,
-            action: widget.action,
-            ratio: widget.ratio,
           ),
         };
       },
@@ -430,4 +401,4 @@ class _ToolbarState extends State<Toolbar> {
   }
 }
 
-enum ToolOptions { hide, pen, highlighter, pencil, select }
+enum ToolOptions { hide, pen, highlighter, pencil }

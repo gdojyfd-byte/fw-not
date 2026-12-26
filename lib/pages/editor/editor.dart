@@ -1228,6 +1228,65 @@ class EditorState extends State<Editor> {
     autosaveAfterDelay();
   }
 
+  Widget _selectionMenu() => SelectionBar(
+    action: _selectionAction,
+    ratio: _keepRatio,
+    editPoints: _selectedLoop?.stroke.geometry != null ? _editBoundary : null,
+    duplicateSelection: () {
+      final select = currentTool as Select;
+      if (!select.doneSelecting || select.selectResult.locked) return;
+
+      setState(() {
+        final page = coreInfo.pages[select.selectResult.pageIndex];
+        final strokes = select.selectResult.strokes;
+        final images = select.selectResult.images;
+
+        const duplicationFeedbackOffset = Offset(25, -25);
+
+        final groups = <String, String>{};
+        final duplicatedStrokes = strokes.map((stroke) {
+          return stroke.copy()
+            ..groupId = _freshGroup(groups, stroke.groupId)
+            ..shift(duplicationFeedbackOffset);
+        }).toList();
+
+        final duplicatedImages = images.map((image) {
+          return image.copy()
+            ..id = coreInfo.nextImageId++
+            ..groupId = _freshGroup(groups, image.groupId)
+            ..newImage = false
+            ..dstRect = image.dstRect.shift(duplicationFeedbackOffset);
+        }).toList();
+
+        page.strokes.addAll(duplicatedStrokes);
+        page.images.addAll(duplicatedImages);
+
+        select.selectResult = select.selectResult.copyWith(
+          strokes: duplicatedStrokes,
+          images: duplicatedImages,
+          path: select.selectResult.path.shift(duplicationFeedbackOffset),
+        );
+
+        history.recordChange(
+          HistoricAdd(strokes: duplicatedStrokes, images: duplicatedImages),
+        );
+        autosaveAfterDelay();
+      });
+    },
+    deleteSelection: () {
+      final select = currentTool as Select;
+      if (!select.doneSelecting) {
+        return;
+      }
+
+      setState(() {
+        _deleteSelection(select.selectResult);
+        _leaveOrbit();
+        select.unselect();
+      });
+    },
+  );
+
   Widget _withShapeEditing(Widget canvas) {
     final select = Select.currentSelect;
     final result = select.selectResult;
@@ -1265,6 +1324,8 @@ class EditorState extends State<Editor> {
                 page: coreInfo.pages[result.pageIndex],
                 result: result,
                 ratio: _keepRatio,
+                viewport: _transformationController,
+                menu: _selectionMenu(),
                 commit: _commitSelection,
                 press: _adjustInk,
                 release: _selectionMotion,
@@ -2501,67 +2562,6 @@ class EditorState extends State<Editor> {
             if (mounted) setState(() {});
           },
           currentTool: currentTool,
-          action: _selectionAction,
-          ratio: _keepRatio,
-          editPoints: _selectedLoop?.stroke.geometry != null
-              ? _editBoundary
-              : null,
-          duplicateSelection: () {
-            final select = currentTool as Select;
-            if (!select.doneSelecting || select.selectResult.locked) return;
-
-            setState(() {
-              final page = coreInfo.pages[select.selectResult.pageIndex];
-              final strokes = select.selectResult.strokes;
-              final images = select.selectResult.images;
-
-              const duplicationFeedbackOffset = Offset(25, -25);
-
-              final groups = <String, String>{};
-              final duplicatedStrokes = strokes.map((stroke) {
-                return stroke.copy()
-                  ..groupId = _freshGroup(groups, stroke.groupId)
-                  ..shift(duplicationFeedbackOffset);
-              }).toList();
-
-              final duplicatedImages = images.map((image) {
-                return image.copy()
-                  ..id = coreInfo.nextImageId++
-                  ..groupId = _freshGroup(groups, image.groupId)
-                  ..newImage = false
-                  ..dstRect = image.dstRect.shift(duplicationFeedbackOffset);
-              }).toList();
-
-              page.strokes.addAll(duplicatedStrokes);
-              page.images.addAll(duplicatedImages);
-
-              select.selectResult = select.selectResult.copyWith(
-                strokes: duplicatedStrokes,
-                images: duplicatedImages,
-                path: select.selectResult.path.shift(duplicationFeedbackOffset),
-              );
-
-              history.recordChange(
-                HistoricAdd(
-                  strokes: duplicatedStrokes,
-                  images: duplicatedImages,
-                ),
-              );
-              autosaveAfterDelay();
-            });
-          },
-          deleteSelection: () {
-            final select = currentTool as Select;
-            if (!select.doneSelecting) {
-              return;
-            }
-
-            setState(() {
-              _deleteSelection(select.selectResult);
-              _leaveOrbit();
-              select.unselect();
-            });
-          },
           setColor: (color) {
             setState(() {
               stows.recentColors.save(color);
