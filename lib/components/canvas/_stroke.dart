@@ -28,6 +28,9 @@ class Stroke {
     _trace = null;
   }
 
+  void writePattern(PatternSink sink) =>
+      PatternTrace.write(points, options, pattern, sink);
+
   void paintPattern(Canvas canvas, Paint paint) {
     if (_trace?.width != options.size)
       _trace = PatternTrace(pattern, options.size);
@@ -293,6 +296,7 @@ class Stroke {
             toolId: toolId,
           )
           .._readSelectionFlags(json)
+          ..pattern = InkPattern.read(json['fwLine'])
           ..points.addAll(points);
     stroke._geometry = HoldGeometry.read(json['fwGeom'], stroke.points);
     stroke._invalidGeometry =
@@ -304,6 +308,7 @@ class Stroke {
     return {
       'shape': null,
       ...selectionFlags,
+      if (pattern != .solid) 'fwLine': pattern.name,
       if (_geometry != null) 'fwGeom': _geometry!.toJson(),
       'p': points
           .where((point) => point.isFinite)

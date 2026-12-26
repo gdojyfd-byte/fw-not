@@ -15,6 +15,7 @@ import 'package:saber/data/flavor_config.dart';
 import 'package:saber/data/prefs.dart';
 import 'package:saber/data/tools/eraser.dart';
 import 'package:saber/data/tools/hold_geometry.dart';
+import 'package:saber/data/tools/ink_pattern.dart';
 import 'package:saber/data/tools/select.dart';
 import 'package:saber/data/tools/selection_transform.dart';
 import 'package:saber/i18n/strings.g.dart';
@@ -418,7 +419,9 @@ void main() {
     final center = box.globalToLocal(tester.getCenter(find.byType(Editor)));
     Stroke line(double y) =>
         mark(page, [center + Offset(-32, y), center + Offset(32, y)]);
-    final a = line(0), b = line(14), other = line(50);
+    final a = line(0)..pattern = .dotted;
+    final b = line(14)..pattern = .mixed;
+    final other = line(50);
     page.strokes.addAll([a, b, other]);
     editor.currentTool = Select.currentSelect;
     final select = Select.currentSelect;
@@ -490,6 +493,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(page.strokes.length, 5);
     expect(page.strokes.last.groupId, isNot(a.groupId));
+    expect(page.strokes.skip(3).map((s) => s.pattern), [
+      InkPattern.dotted,
+      InkPattern.mixed,
+    ]);
     editor.undo();
     expect(page.strokes.length, 3);
     editor.undo();
@@ -517,6 +524,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(next.coreInfo.pages.first.strokes, hasLength(2));
     expect(next.coreInfo.pages.first.strokes.first.groupId, isNotNull);
+    final pasted = next.coreInfo.pages.first.strokes;
+    expect(pasted.map((s) => s.pattern), [InkPattern.dotted, InkPattern.mixed]);
+    await more(l.cut);
+    expect(pasted, isEmpty);
+    await next.paste();
+    await tester.pumpAndSettle();
+    expect(pasted.map((s) => s.pattern), [InkPattern.dotted, InkPattern.mixed]);
+    next.undo();
+    expect(pasted, isEmpty);
+    next.undo();
+    expect(pasted.map((s) => s.pattern), [InkPattern.dotted, InkPattern.mixed]);
     next.undo();
     await tester.pumpAndSettle();
     expect(next.coreInfo.pages.first.strokes, isEmpty);
