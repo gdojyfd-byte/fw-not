@@ -13,6 +13,7 @@ import 'package:saber/components/toolbar/dock_icon.dart';
 import 'package:saber/components/toolbar/dock_layout.dart';
 import 'package:saber/components/toolbar/export_bar.dart';
 import 'package:saber/components/toolbar/floating_dock.dart';
+import 'package:saber/components/toolbar/fw_panel.dart';
 import 'package:saber/components/toolbar/pen_modal.dart';
 import 'package:saber/components/toolbar/toolbar_button.dart';
 import 'package:saber/data/editor/dock_position.dart';
@@ -83,6 +84,75 @@ void main() {
     await g.up();
     await tester.pumpAndSettle();
   }
+
+  test(
+    'panel labels contrast with both surfaces, including custom accents',
+    () {
+      final original = stows.accentColor.value;
+      addTearDown(() => stows.accentColor.value = original);
+      for (final color in [
+        null,
+        Colors.white,
+        Colors.black,
+        Colors.teal,
+        Colors.amber,
+      ]) {
+        stows.accentColor.value = color;
+        expect(FwPanelTheme.accent, color ?? FloatingDock.purple);
+        expect(
+          1.05 / (FwPanelTheme.fill.computeLuminance() + .05),
+          greaterThanOrEqualTo(4.5),
+        );
+        expect(
+          (FwPanelTheme.label.computeLuminance() + .05) /
+              (FloatingDock.surface.computeLuminance() + .05),
+          greaterThanOrEqualTo(4.5),
+        );
+      }
+      expect(FwPanelTheme.paper(Colors.white), FloatingDock.surface);
+      expect(
+        FwPanelTheme.paper(Colors.black).computeLuminance(),
+        greaterThan(.8),
+      );
+    },
+  );
+
+  testWidgets('panel scroll stays inside the editor popup and leaves no ink', (
+    tester,
+  ) async {
+    await open(tester);
+    await tester.tap(find.byTooltip(Pen.currentPen.name));
+    await tester.pumpAndSettle();
+    tester.view.physicalSize = const Size(420, 460);
+    await tester.pumpAndSettle();
+    final editor = tester.state<EditorState>(find.byType(Editor));
+    final page = editor.coreInfo.pages.first;
+    final before = page.renderBox!.localToGlobal(Offset.zero);
+    final surface = find.byType(FwPanel);
+    final scroll = find
+        .descendant(of: surface, matching: find.byType(Scrollable))
+        .first;
+    final position = tester.state<ScrollableState>(scroll).position;
+    final slider = Theme.of(tester.element(find.byType(Slider).first))
+        .sliderTheme;
+    expect(slider.thumbColor, Colors.white);
+    expect(slider.inactiveTrackColor, FloatingDock.line);
+    final switches = Theme.of(tester.element(find.byType(Switch).first))
+        .switchTheme;
+    for (final states in [
+      <WidgetState>{},
+      {WidgetState.selected},
+    ]) {
+      expect(switches.thumbColor!.resolve(states), Colors.white);
+    }
+    await tester.drag(scroll, const Offset(0, -150));
+    await tester.pumpAndSettle();
+    expect(position.pixels, greaterThan(0));
+    expect(page.renderBox!.localToGlobal(Offset.zero), before);
+    expect(page.strokes, isEmpty);
+    expect(Pen.currentStroke, isNull);
+    expect(editor.history.canUndo, isFalse);
+  });
 
   testWidgets('immediate grip from every anchor to every other anchor', (
     tester,

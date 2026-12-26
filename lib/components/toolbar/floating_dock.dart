@@ -4,7 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/toolbar/dock_effects.dart';
 import 'package:saber/components/toolbar/dock_layout.dart';
-import 'package:saber/components/toolbar/lasso_options.dart';
+import 'package:saber/components/toolbar/fw_panel.dart';
 import 'package:saber/data/editor/dock_position.dart';
 import 'package:saber/data/prefs.dart';
 import 'package:saber/data/tools/pen.dart';
@@ -320,7 +320,6 @@ class _FloatingDockState extends State<FloatingDock>
     final a = position.alignment;
     final side = DockLayout.panelOnSide(size, position);
     final menu = widget.panel(side ? Axis.vertical : Axis.horizontal);
-    if (menu == null) return const SizedBox.shrink();
     final area = Rect.fromLTRB(
       side && a.x < 0 ? dock.right + gap : gap,
       !side && a.y < 0 ? dock.bottom + gap : gap,
@@ -328,20 +327,9 @@ class _FloatingDockState extends State<FloatingDock>
       !side && a.y > 0 ? dock.top - gap : size.height - gap,
     );
     if (area.width < 48 || area.height < 48) return const SizedBox.shrink();
-    if (menu is LassoOptions)
-      return Positioned.fromRect(rect: area, child: menu);
     return Positioned.fromRect(
       rect: area,
-      child: Align(
-        alignment: a,
-        child: Material(
-          elevation: 6,
-          clipBehavior: Clip.antiAlias,
-          color: ColorScheme.of(context).surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(22),
-          child: menu,
-        ),
-      ),
+      child: PanelTransition(child: menu),
     );
   }
 

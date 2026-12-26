@@ -1,10 +1,12 @@
+import 'dart:async';
+import 'dart:math';
 import 'dart:ui' show PointerDeviceKind;
 
-import 'package:saber/components/editor/selection_layout.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:saber/components/editor/selection_layout.dart';
 import 'package:saber/components/toolbar/dock_icon.dart';
 import 'package:saber/components/toolbar/floating_dock.dart';
-import 'package:saber/data/prefs.dart';
+import 'package:saber/components/toolbar/fw_panel.dart';
 import 'package:saber/data/tools/select.dart';
 import 'package:saber/data/tools/selection_transform.dart';
 import 'package:saber/i18n/strings.g.dart';
@@ -43,7 +45,14 @@ class SelectionBar extends StatefulWidget {
 
 class _SelectionBarState extends State<SelectionBar> {
   var tab = '';
-  bool mouseHover = false;
+  var mouseHover = false;
+  Timer? _closing;
+  @override
+  void dispose() {
+    _closing?.cancel();
+    super.dispose();
+  }
+
   final portal = OverlayPortalController();
   Offset anchor = Offset.zero;
 
@@ -55,9 +64,14 @@ class _SelectionBarState extends State<SelectionBar> {
         ancestor: context.findRenderObject(),
       );
     }
+    _closing?.cancel();
     setState(() => tab = value);
     if (value.isEmpty) {
-      portal.hide();
+      if (MediaQuery.disableAnimationsOf(context)) {
+        portal.hide();
+      } else {
+        _closing = Timer(FwPanelTheme.duration, portal.hide);
+      }
     } else {
       portal.show();
     }
@@ -73,11 +87,20 @@ class _SelectionBarState extends State<SelectionBar> {
     final s = Select.currentSelect.selectResult;
     final l = t.editor.fwSelection, b = t.editor.selectionBar;
     final editable = !s.locked, ink = editable && s.strokes.isNotEmpty;
-    final accent = Color.lerp(
-      stows.accentColor.value ?? FloatingDock.purple,
-      Colors.white,
-      .52,
-    )!;
+    final accent = FwPanelTheme.label;
+    final layout = SelectionMenuLayout.of(context);
+    final count = widget.editPoints == null ? 7 : 8;
+    final target = layout.bar(
+      Size(
+        count * 46.0,
+        !editable
+            ? 186
+            : !s.canRotate
+            ? 105
+            : 46,
+      ),
+    );
+    final buttonSize = Size((target.width / count).clamp(36.0, 46.0), 46);
     Widget icon(String label, DockIcon glyph, VoidCallback? press) =>
         RawTooltip(
           semanticsTooltip: label,
@@ -87,13 +110,13 @@ class _SelectionBarState extends State<SelectionBar> {
               : FadeTransition(
                   opacity: animation,
                   child: Material(
-                    color: FloatingDock.surface,
+                    color: FwPanelTheme.surface,
                     borderRadius: BorderRadius.circular(8),
                     child: Padding(
                       padding: const EdgeInsets.all(8),
                       child: Text(
                         label,
-                        style: const TextStyle(color: Colors.white),
+                        style: const TextStyle(color: FwPanelTheme.foreground),
                       ),
                     ),
                   ),
@@ -101,10 +124,13 @@ class _SelectionBarState extends State<SelectionBar> {
           triggerMode: TooltipTriggerMode.manual,
           child: IconButton(
             style: IconButton.styleFrom(
-              minimumSize: const Size.square(46),
+              minimumSize: buttonSize,
+              maximumSize: buttonSize,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              visualDensity: VisualDensity.standard,
               padding: EdgeInsets.zero,
-              foregroundColor: Colors.white,
-              disabledForegroundColor: const Color(0xff837995),
+              foregroundColor: FwPanelTheme.foreground,
+              disabledForegroundColor: FwPanelTheme.label.withValues(alpha: .6),
             ),
             onPressed: press,
             icon: DockGlyph(glyph),
@@ -116,7 +142,7 @@ class _SelectionBarState extends State<SelectionBar> {
             alignment: Alignment.centerLeft,
             minimumSize: const Size(240, 44),
             foregroundColor: accent,
-            disabledForegroundColor: const Color(0xff9990aa),
+            disabledForegroundColor: FwPanelTheme.label.withValues(alpha: .65),
           ),
           onPressed: enabled ? () => run(command) : null,
           child: Text(text),
@@ -128,7 +154,7 @@ class _SelectionBarState extends State<SelectionBar> {
       padding: const EdgeInsets.all(8),
       child: Text(
         message,
-        style: const TextStyle(color: Colors.white, fontSize: 13),
+        style: const TextStyle(color: FwPanelTheme.foreground, fontSize: 13),
       ),
     );
     Widget menuButton(
@@ -165,15 +191,6 @@ class _SelectionBarState extends State<SelectionBar> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (tab != '')
-          Align(
-            alignment: Alignment.centerRight,
-            child: icon(
-              MaterialLocalizations.of(context).closeButtonLabel,
-              .close,
-              () => open(''),
-            ),
-          ),
         if (tab == 'more') ...[
           row(l.flipX, .flipX, enabled: s.images.isEmpty),
           row(l.flipY, .flipY, enabled: s.images.isEmpty),
@@ -210,6 +227,9 @@ class _SelectionBarState extends State<SelectionBar> {
                 IconButton(
                   style: IconButton.styleFrom(
                     minimumSize: const Size.square(46),
+                    maximumSize: const Size.square(46),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    visualDensity: VisualDensity.standard,
                   ),
                   onPressed: () => run(.color, c.toARGB32()),
                   icon: Container(
@@ -218,7 +238,7 @@ class _SelectionBarState extends State<SelectionBar> {
                     decoration: BoxDecoration(
                       color: c,
                       shape: BoxShape.circle,
-                      border: Border.all(color: Colors.white),
+                      border: Border.all(color: FwPanelTheme.foreground),
                     ),
                   ),
                 ),
@@ -233,7 +253,7 @@ class _SelectionBarState extends State<SelectionBar> {
                       : [-90, -45, -15, -5, 5, 15, 45, 90, 180])
                 TextButton(
                   style: TextButton.styleFrom(
-                    foregroundColor: Colors.white,
+                    foregroundColor: FwPanelTheme.foreground,
                     minimumSize: const Size(54, 44),
                   ),
                   onPressed: () => run(
@@ -248,17 +268,6 @@ class _SelectionBarState extends State<SelectionBar> {
           ),
       ],
     );
-    final layout = SelectionMenuLayout.of(context);
-    final target = layout.bar(
-      Size(
-        widget.editPoints == null ? 322 : 368,
-        !editable
-            ? 186
-            : !s.canRotate
-            ? 105
-            : 46,
-      ),
-    );
     return OverlayPortal.overlayChildLayoutBuilder(
       controller: portal,
       overlayChildBuilder: (context, info) {
@@ -267,35 +276,44 @@ class _SelectionBarState extends State<SelectionBar> {
           Offset.zero,
         );
         final area = layout.popup(target, anchor);
-        final align = area.bottom <= anchor.dy
-            ? Alignment.bottomCenter
-            : area.top >= anchor.dy
-            ? Alignment.topCenter
-            : Alignment(
-                0,
-                ((anchor.dy - area.top) / area.height * 2 - 1).clamp(-1.0, 1.0),
-              );
+        final title = switch (tab) {
+          'width' => l.width,
+          'angle' => l.angle,
+          'color' => l.color,
+          _ => l.more,
+        };
         return Stack(
           children: [
-            Positioned.fill(
-              child: Listener(
-                behavior: HitTestBehavior.opaque,
-                onPointerDown: (_) => open(''),
+            if (tab.isNotEmpty)
+              Positioned.fill(
+                child: Listener(
+                  behavior: HitTestBehavior.opaque,
+                  onPointerDown: (_) => open(''),
+                ),
               ),
-            ),
             Positioned.fromRect(
               rect: area.shift(origin),
-              child: Align(
-                alignment: align,
-                child: Material(
-                  color: FloatingDock.surface,
-                  borderRadius: BorderRadius.circular(18),
-                  clipBehavior: Clip.antiAlias,
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(8),
-                    child: body,
-                  ),
-                ),
+              child: PanelTransition(
+                child: tab.isEmpty
+                    ? null
+                    : PanelPlacement(
+                        width: area.width,
+                        anchor: anchor - area.topLeft,
+                        child: FwPanel(
+                          title: title,
+                          close: () => open(''),
+                          preview: tab == 'more' || s.strokes.isEmpty
+                              ? null
+                              : FwPreview(
+                                  ink: s.strokes.first.color,
+                                  child: CustomPaint(
+                                    size: const Size(double.infinity, 44),
+                                    painter: _InkSample(s),
+                                  ),
+                                ),
+                          child: body,
+                        ),
+                      ),
               ),
             ),
           ],
@@ -326,11 +344,8 @@ class _SelectionBarState extends State<SelectionBar> {
                   tween: Tween(begin: 0, end: 1),
                   builder: (context, value, child) =>
                       Opacity(opacity: value, child: child),
-                  child: Material(
+                  child: FwSurface(
                     key: const ValueKey('selection-quick'),
-                    borderRadius: BorderRadius.circular(18),
-                    clipBehavior: Clip.antiAlias,
-                    color: FloatingDock.surface,
                     child: SingleChildScrollView(
                       child: Column(
                         mainAxisSize: .min,
@@ -355,4 +370,29 @@ class _SelectionBarState extends State<SelectionBar> {
       ),
     );
   }
+}
+
+class _InkSample extends CustomPainter {
+  const new(this.selection);
+  final SelectResult selection;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final bounds = selection.bounds;
+    if (bounds.isEmpty) return;
+    final scale = min(
+      (size.width - 16) / bounds.width,
+      (size.height - 12) / bounds.height,
+    );
+    canvas.save();
+    canvas.translate(size.width / 2, size.height / 2);
+    canvas.scale(scale);
+    canvas.translate(-bounds.center.dx, -bounds.center.dy);
+    for (final stroke in selection.strokes) {
+      canvas.drawPath(stroke.highQualityPath, Paint()..color = stroke.color);
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_InkSample old) => true;
 }

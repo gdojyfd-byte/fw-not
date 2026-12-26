@@ -7,6 +7,7 @@ import 'package:saber/components/toolbar/color_bar.dart';
 import 'package:saber/components/toolbar/dock_icon.dart';
 import 'package:saber/components/toolbar/export_bar.dart';
 import 'package:saber/components/toolbar/floating_dock.dart';
+import 'package:saber/components/toolbar/fw_panel.dart';
 import 'package:saber/components/toolbar/lasso_options.dart';
 import 'package:saber/components/toolbar/pen_modal.dart';
 import 'package:saber/components/toolbar/toolbar_button.dart';
@@ -79,6 +80,14 @@ class Toolbar extends StatefulWidget {
 
 class _ToolbarState extends State<Toolbar> {
   final _lassoKey = GlobalKey();
+  final _penKeys = {
+    for (final option in ToolOptions.values) option: GlobalKey(),
+  };
+  final _colorKey = GlobalKey(),
+      _textKey = GlobalKey(),
+      _exportKey = GlobalKey();
+
+  void _closePen() => setState(() => toolOptionsType.value = .hide);
   var _options = false;
   void _closeOptions() {
     if (_options) setState(() => _options = false);
@@ -193,6 +202,7 @@ class _ToolbarState extends State<Toolbar> {
       DockIcon icon,
       ToolOptions options,
     ) => ToolbarIconButton(
+      key: _penKeys[options],
       tooltip: label,
       selected: widget.currentTool == pen,
       enabled: editable,
@@ -256,6 +266,7 @@ class _ToolbarState extends State<Toolbar> {
           .highlighter,
         ),
         ToolbarIconButton(
+          key: _colorKey,
           tooltip: labels.toggleColors,
           selected: showColorOptions,
           enabled: editable,
@@ -288,6 +299,7 @@ class _ToolbarState extends State<Toolbar> {
           child: const DockGlyph(.photo),
         ),
         ToolbarIconButton(
+          key: _textKey,
           tooltip: labels.text,
           selected: widget.textEditing,
           enabled: editable,
@@ -314,76 +326,124 @@ class _ToolbarState extends State<Toolbar> {
           ),
         ),
         ToolbarIconButton(
+          key: _exportKey,
           tooltip: labels.export,
           selected: showExportOptions,
           onPressed: toggleExportBar,
           child: const DockGlyph(.export),
         ),
       ],
-      panel: (axis) {
-        if (_options && widget.currentTool is Select)
-          return LassoOptions(anchor: _lassoKey, close: _closeOptions);
+      panel: (_) {
+        if (_options && widget.currentTool is Select) {
+          return DockPanel(
+            key: const ValueKey('lasso'),
+            anchor: _lassoKey,
+            width: 320,
+            child: TapRegion(
+              groupId: _lassoKey,
+              onTapOutside: (_) => _closeOptions(),
+              child: LassoOptions(close: _closeOptions),
+            ),
+          );
+        }
         if (showExportOptions) {
-          return ExportBar(
-            axis: axis,
-            toggleExportBar: toggleExportBar,
-            exportAsSba: widget.exportAsSba,
-            exportAsPdf: widget.exportAsPdf,
-            exportAsPng: widget.exportAsPng,
+          return DockPanel(
+            key: const ValueKey('export'),
+            anchor: _exportKey,
+            child: FwPanel(
+              title: labels.export,
+              close: toggleExportBar,
+              child: ExportBar(
+                axis: .horizontal,
+                toggleExportBar: toggleExportBar,
+                exportAsSba: widget.exportAsSba,
+                exportAsPdf: widget.exportAsPdf,
+                exportAsPng: widget.exportAsPng,
+              ),
+            ),
           );
         }
         if (showColorOptions) {
-          return ColorBar(
-            axis: axis,
-            setColor: widget.setColor,
-            currentColor: currentColor,
-            invert: invert,
+          return DockPanel(
+            key: const ValueKey('colors'),
+            anchor: _colorKey,
+            child: ColorBar(
+              close: toggleColorOptions,
+              setColor: widget.setColor,
+              currentColor: currentColor,
+              invert: invert,
+            ),
           );
         }
         if (widget.textEditing) {
-          return ValueListenableBuilder(
-            valueListenable: widget.quillFocus,
-            builder: (context, quill, _) => quill == null
-                ? const SizedBox.shrink()
-                : QuillSimpleToolbar(
-                    controller: quill.controller,
-                    config: QuillSimpleToolbarConfig(
-                      axis: axis,
-                      multiRowsDisplay: false,
-                      // A text dropdown cannot fit a one-button-wide rail.
-                      toolbarSize: 36,
-                      headerStyleType: .buttons,
-                      buttonOptions: QuillSimpleToolbarButtonOptions(
-                        selectHeaderStyleButtons:
-                            QuillToolbarSelectHeaderStyleButtonsOptions(
-                              axis: axis,
+          return DockPanel(
+            key: const ValueKey('text'),
+            anchor: _textKey,
+            width: 390,
+            child: ValueListenableBuilder(
+              valueListenable: widget.quillFocus,
+              builder: (context, quill, _) => quill == null
+                  ? const SizedBox.shrink()
+                  : FwPanel(
+                      title: labels.text,
+                      close: widget.toggleTextEditing,
+                      preview: ListenableBuilder(
+                        listenable: quill.controller,
+                        builder: (context, _) {
+                          final style = quill.controller
+                              .getSelectionStyle()
+                              .attributes;
+                          return Center(
+                            child: Text(
+                              'Aa',
+                              style: TextStyle(
+                                fontSize: 26,
+                                fontWeight: style.containsKey('bold')
+                                    ? FontWeight.bold
+                                    : FontWeight.normal,
+                                fontStyle: style.containsKey('italic')
+                                    ? FontStyle.italic
+                                    : FontStyle.normal,
+                                decoration: style.containsKey('underline')
+                                    ? TextDecoration.underline
+                                    : TextDecoration.none,
+                              ),
                             ),
+                          );
+                        },
                       ),
-                      showUndo: false,
-                      showRedo: false,
-                      showFontSize: false,
-                      showFontFamily: false,
-                      showClearFormat: false,
+                      child: QuillSimpleToolbar(
+                        controller: quill.controller,
+                        config: const QuillSimpleToolbarConfig(
+                          multiRowsDisplay: true,
+                          toolbarSize: 36,
+                          headerStyleType: .buttons,
+                          showUndo: false,
+                          showRedo: false,
+                          showFontSize: false,
+                          showFontFamily: false,
+                          showClearFormat: false,
+                        ),
+                      ),
                     ),
-                  ),
+            ),
           );
         }
-        if (widget.currentTool is Select) return null;
-        return switch (toolOptionsType.value) {
-          .hide => null,
-          .pen => PenModal(
-            getTool: () => Pen.currentPen,
+        final type = toolOptionsType.value;
+        if (widget.currentTool is Select || type == .hide) return null;
+        return DockPanel(
+          key: ValueKey(type),
+          anchor: _penKeys[type]!,
+          child: PenModal(
+            getTool: () => switch (type) {
+              .highlighter => Highlighter.currentHighlighter,
+              .pencil => Pencil.currentPencil,
+              _ => Pen.currentPen,
+            },
             setTool: widget.setTool,
+            close: _closePen,
           ),
-          .highlighter => PenModal(
-            getTool: () => Highlighter.currentHighlighter,
-            setTool: widget.setTool,
-          ),
-          .pencil => PenModal(
-            getTool: () => Pencil.currentPencil,
-            setTool: widget.setTool,
-          ),
-        };
+        );
       },
     );
   }
