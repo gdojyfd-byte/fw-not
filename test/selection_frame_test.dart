@@ -4,8 +4,11 @@ import 'dart:ui' show PointerDeviceKind;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:golden_screenshot/golden_screenshot.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:perfect_freehand/perfect_freehand.dart';
+import 'package:saber/components/canvas/_circle_stroke.dart';
 import 'package:saber/components/canvas/_stroke.dart';
 import 'package:saber/components/editor/selection_frame.dart';
+import 'package:saber/data/editor/editor_core_info.dart';
 import 'package:saber/data/editor/page.dart';
 import 'package:saber/data/editor/selection_image.dart';
 import 'package:saber/data/flavor_config.dart';
@@ -93,6 +96,131 @@ void main() {
       }
     }
   });
+  test(
+    'each corner projects onto its diagonal and fixes the opposite corner',
+    () {
+      const ink = Rect.fromLTWH(10, 20, 240, 60);
+      for (final x in [-1.0, 1.0]) {
+        for (final y in [-1.0, 1.0]) {
+          final direction = Offset(x, y);
+          final diagonal = Offset(ink.width * x, ink.height * y);
+          final stationary = ink.center - diagonal / 2;
+          final transform = SelectionTransform.resize(
+            ink,
+            direction,
+            diagonal * .5 + Offset(-diagonal.dy, diagonal.dx),
+          );
+          expect(transform.map(stationary), stationary);
+          expect([
+            transform.dx,
+            transform.dy,
+            transform.widthScale,
+          ], everyElement(1.5));
+        }
+      }
+      final edge = SelectionTransform.resize(
+        ink,
+        const Offset(0, -1),
+        const Offset(80, -30),
+      );
+      expect([edge.dx, edge.dy, edge.widthScale], [1, 1.5, 1]);
+    },
+  );
+
+  testGoldens('corner width survives undo, redo and note reload', (
+    tester,
+  ) async {
+    final editor = await open(tester);
+    final page = editor.coreInfo.pages.first;
+    final box = page.renderBox!;
+    final center = tester.getCenter(find.byType(Editor));
+    final ink = mark(page, [
+      box.globalToLocal(center - const Offset(55, 45)),
+      box.globalToLocal(center + const Offset(55, 45)),
+    ]);
+    page.strokes.add(ink);
+    final select = Select.currentSelect;
+    editor.currentTool = select;
+    select.selectResult = SelectResult(
+      pageIndex: 0,
+      pageIndexStart: 0,
+      strokes: [ink],
+      images: [],
+      path: Path()..addRect(ink.sampleBounds),
+    );
+    select.doneSelecting = true;
+    tester.element(find.byType(Editor)).markNeedsBuild();
+    await tester.pumpAndSettle();
+    final original = ink.options.size;
+    final handle = find.byKey(ValueKey('selection-${Alignment.bottomRight}'));
+    final guide = find.byKey(const ValueKey('selection-diagonal'));
+    final g = await tester.startGesture(
+      tester.getCenter(handle),
+      kind: .stylus,
+    );
+    final bounds = select.selectResult.bounds;
+    await g.moveBy(
+      (box.localToGlobal(bounds.bottomRight) -
+              box.localToGlobal(bounds.topLeft)) *
+          .5,
+    );
+    await tester.pump();
+    expect(guide, findsOneWidget);
+    await g.up();
+    await tester.pumpAndSettle();
+    expect(guide, findsNothing);
+    expect(ink.options.size, closeTo(original * 1.5, .001));
+    editor.undo();
+    expect(ink.options.size, original);
+    editor.redo();
+    expect(ink.options.size, closeTo(original * 1.5, .001));
+    final (bytes, _) = editor.coreInfo.saveToBinary(currentPageIndex: 0);
+    final reopened = await EditorCoreInfo.loadFromFileContents(
+      bsonBytes: bytes,
+      path: 'selection',
+      onlyFirstPage: false,
+    );
+    expect(reopened.pages.first.strokes.single.options.size, ink.options.size);
+    reopened.dispose();
+  });
+  test(
+    'stretching a shape pen circle changes one axis and restores the circle',
+    () {
+      final page = EditorPage();
+      final circle = CircleStroke(
+        color: Colors.black,
+        pressureEnabled: false,
+        options: StrokeOptions(size: 4),
+        pageIndex: 0,
+        page: page,
+        toolId: .shapePen,
+        center: const Offset(60, 60),
+        radius: 50,
+      );
+      final original = SelectionSnapshot(
+        SelectResult(
+          pageIndex: 0,
+          pageIndexStart: 0,
+          strokes: [circle],
+          images: [],
+          path: Path(),
+        ),
+      );
+      original.apply(SelectionTransform(Offset.zero, dx: 2));
+      expect(circle.options.size, 4);
+      expect(circle.geometry!.radii, const Offset(100, 50));
+      final saved = Stroke.fromJson(
+        circle.toJson(),
+        fileVersion: 13,
+        pageIndex: 0,
+        page: page,
+      );
+      expect(saved.geometry!.radii, const Offset(100, 50));
+      original.restore();
+      expect(circle.toJson()['shape'], 'circle');
+      expect(circle.radius, 50);
+    },
+  );
   testGoldens('all handles, move, undo and redo', (tester) async {
     final editor = await open(tester);
     final page = editor.coreInfo.pages.first;
@@ -210,7 +338,7 @@ void main() {
       closeTo(first.dx + 36, .01),
     );
     final initial = tester.getSize(frame);
-    await tester.drag(corner, const Offset(-15, -15));
+    await tester.dragFrom(tester.getCenter(corner), const Offset(-15, -15));
     await tester.pumpAndSettle();
     expect(tester.getSize(frame).width, greaterThan(initial.width));
     final viewport =

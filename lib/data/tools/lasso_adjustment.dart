@@ -37,7 +37,7 @@ class LassoAdjustment {
         if (s.locked || s.isEmpty) continue;
         final radius = extra + s.options.size / 2;
         final hit = switch (s) {
-          CircleStroke() =>
+          CircleStroke(geometry: null) =>
             ((point - s.center).distance - s.radius).abs() <= radius,
           RectangleStroke() =>
             s.rect.inflate(radius).contains(point) &&

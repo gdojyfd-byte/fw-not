@@ -80,18 +80,6 @@ extension _SelectionActions on EditorState {
       case .back:
         _order(page, s, action == .front);
         return;
-      case .ratio:
-        final old = _keepRatio;
-        void apply(bool v) => _keepRatio = v;
-        _keepRatio = !old;
-        history.recordChange(
-          HistoricSelection(
-            restore: () => apply(old),
-            replay: () => apply(!old),
-          ),
-        );
-        _setState();
-        return;
       case .copy:
       case .cut:
         try {

@@ -1205,7 +1205,6 @@ class EditorState extends State<Editor> {
     }
   }
 
-  var _keepRatio = false;
   (int, Offset)? _pasteAt;
   static _SelectionClip? _clip;
   void _commitSelection(SelectionSnapshot before) {
@@ -1230,7 +1229,6 @@ class EditorState extends State<Editor> {
 
   Widget _selectionMenu() => SelectionBar(
     action: _selectionAction,
-    ratio: _keepRatio,
     editPoints: _selectedLoop?.stroke.geometry != null ? _editBoundary : null,
     duplicateSelection: () {
       final select = currentTool as Select;
@@ -1323,7 +1321,6 @@ class EditorState extends State<Editor> {
                 key: ObjectKey(result),
                 page: coreInfo.pages[result.pageIndex],
                 result: result,
-                ratio: _keepRatio,
                 viewport: _transformationController,
                 menu: _selectionMenu(),
                 commit: _commitSelection,

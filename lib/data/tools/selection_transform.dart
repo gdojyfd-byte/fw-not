@@ -22,7 +22,12 @@ extension SelectionBounds on SelectResult {
   bool get canRotate =>
       images.isEmpty && !strokes.any((s) => s is RectangleStroke);
   Rect get bounds => [
-    for (final s in strokes) s.highQualityPath.getBounds(),
+    for (final s in strokes)
+      s.highQualityPath.getBounds().inflate(
+        s is RectangleStroke || (s is CircleStroke && s.geometry == null)
+            ? s.options.size / 2
+            : 0,
+      ),
     for (final i in images) i.dstRect,
   ].reduce((a, b) => a.expandToInclude(b));
 }
@@ -34,10 +39,33 @@ class SelectionTransform {
     this.dx = 1,
     this.dy = 1,
     this.angle = 0,
+    this.widthScale = 1,
     this.translation = Offset.zero,
   });
   final Offset origin, translation;
-  final double dx, dy, angle;
+  final double dx, dy, angle, widthScale;
+
+  /// Project pointer displacement onto the original diagonal. The padding
+  /// remains constant, so the pivot is on the ink, inside the handle.
+  factory resize(Rect ink, Offset direction, Offset delta) {
+    final diagonal = Offset(
+      direction.dx * ink.width,
+      direction.dy * ink.height,
+    );
+    final origin = ink.center - diagonal / 2;
+    if (diagonal.distanceSquared == 0) return SelectionTransform(origin);
+    final projection =
+        (delta.dx * diagonal.dx + delta.dy * diagonal.dy) /
+        diagonal.distanceSquared;
+    final scale = max(.05, 1 + projection);
+    final x = direction.dx != 0, y = direction.dy != 0;
+    return SelectionTransform(
+      origin,
+      dx: x ? scale : 1,
+      dy: y ? scale : 1,
+      widthScale: x && y ? scale : 1,
+    );
+  }
 
   static double snap(double radians) {
     final nearest = (radians / (pi / 4)).round() * pi / 4;
@@ -116,9 +144,20 @@ class SelectionSnapshot {
 
   void apply(SelectionTransform t) {
     ink.forEach((s, source) {
+      s.options.size = source.options.size * t.widthScale;
       if (s is CircleStroke && source is CircleStroke) {
-        s.center = t.map(source.center);
-        s.radius = source.radius * sqrt((t.dx * t.dy).abs());
+        if (source.geometry == null && t.dx.abs() == t.dy.abs()) {
+          s.restoreShape(source);
+          s.center = t.map(source.center);
+          s.radius = source.radius * t.dx.abs();
+        } else {
+          final oval =
+              source.geometry ??
+              HoldGeometry(.circle, [
+                source.center,
+              ], radii: Offset(source.radius, source.radius));
+          s.setGeometry(t.geometry(oval));
+        }
       } else if (s is RectangleStroke && source is RectangleStroke) {
         s.rect = Rect.fromPoints(
           t.map(source.rect.topLeft),

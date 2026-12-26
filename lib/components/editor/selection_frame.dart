@@ -18,7 +18,6 @@ class SelectionFrame extends StatefulWidget {
     required this.press,
     required this.release,
     required this.cancel,
-    required this.ratio,
     required this.viewport,
     required this.menu,
   });
@@ -28,7 +27,6 @@ class SelectionFrame extends StatefulWidget {
   final ValueChanged<PointerDownEvent> press;
   final ValueChanged<PointerEvent> release;
   final VoidCallback cancel;
-  final bool ratio;
   final Listenable viewport;
   final Widget menu;
   @override
@@ -94,12 +92,7 @@ class _SelectionFrameState extends State<SelectionFrame> {
       );
       transform = SelectionTransform(initial.center, angle: rotation);
     } else {
-      var x = max(.05, 1 + h.x * delta.dx / initial.width),
-          y = max(.05, 1 + h.y * delta.dy / initial.height);
-      if (widget.ratio) {
-        x = y = (x - 1).abs() > (y - 1).abs() ? x : y;
-      }
-      transform = SelectionTransform((-h).withinRect(initial), dx: x, dy: y);
+      transform = SelectionTransform.resize(initial, Offset(h.x, h.y), delta);
     }
     before.apply(transform);
     widget.result.path = Path()..addRect(widget.result.bounds.inflate(4));
@@ -140,10 +133,6 @@ class _SelectionFrameState extends State<SelectionFrame> {
         local(ink.topLeft),
         local(ink.bottomRight),
       ).inflate(6);
-      final pageRect = Rect.fromPoints(
-        box.globalToLocal(overlay.localToGlobal(frame.topLeft)),
-        box.globalToLocal(overlay.localToGlobal(frame.bottomRight)),
-      );
       final hidden = changed || _settle != null;
       final layout = SelectionLayout(
         limits.biggest,
@@ -198,7 +187,7 @@ class _SelectionFrameState extends State<SelectionFrame> {
             }
           }
         }
-        begin(e, nearest, pageRect);
+        begin(e, nearest, ink);
       }
 
       Widget target(Alignment? h, Widget child) => Listener(
@@ -240,6 +229,20 @@ class _SelectionFrameState extends State<SelectionFrame> {
                       ),
                     ),
                   ),
+                  if (changed &&
+                      handle != null &&
+                      handle != rotate &&
+                      handle!.x != 0 &&
+                      handle!.y != 0)
+                    Positioned.fromRect(
+                      rect: frame,
+                      child: IgnorePointer(
+                        child: CustomPaint(
+                          key: const ValueKey('selection-diagonal'),
+                          painter: _Diagonal(handle!, color),
+                        ),
+                      ),
+                    ),
                   for (final h in handles.keys)
                     Positioned(
                       left: handles[h]!.left,
@@ -310,4 +313,24 @@ class _SelectionFrameState extends State<SelectionFrame> {
       );
     },
   );
+}
+
+class _Diagonal extends CustomPainter {
+  const new(this.handle, this.color);
+  final Alignment handle;
+  final Color color;
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawLine(
+      (-handle).alongSize(size),
+      handle.alongSize(size),
+      Paint()
+        ..color = color.withValues(alpha: .65)
+        ..strokeWidth = 1,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_Diagonal old) =>
+      handle != old.handle || color != old.color;
 }

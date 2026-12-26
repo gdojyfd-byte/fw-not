@@ -60,6 +60,9 @@ class CircleStroke extends Stroke {
   }
   @override
   Map<String, dynamic> toJson() {
+    // A legacy circle has only one radius. An edge stretch uses the
+    // existing editable ellipse representation, including its samples.
+    if (geometry != null) return super.toJson();
     return {
       ...selectionFlags,
       'shape': 'circle',
@@ -75,12 +78,13 @@ class CircleStroke extends Stroke {
   @override
   bool get isEmpty => radius <= 0;
   @override
-  int get length => 24;
+  int get length => geometry == null ? 24 : super.length;
 
   /// A list of 24/N points that form a circle
   /// with [center] and [radius].
   @override
   List<Offset> getPolygon({required StrokeQuality quality}) {
+    if (geometry != null) return super.getPolygon(quality: quality);
     final numPoints = 24 ~/ quality.N;
     return List.generate(numPoints, (i) => i / numPoints * 2 * pi)
         .map((radians) => Offset(cos(radians), sin(radians)))
@@ -90,8 +94,9 @@ class CircleStroke extends Stroke {
 
   /// Returns a [Path] that forms a circle with [center] and [radius].
   @override
-  Path getPath(List<Offset> polygon, {bool smooth = true}) =>
-      Path()..addOval(Rect.fromCircle(center: center, radius: radius));
+  Path getPath(List<Offset> polygon, {bool smooth = true}) => geometry != null
+      ? super.getPath(polygon, smooth: smooth)
+      : (Path()..addOval(Rect.fromCircle(center: center, radius: radius)));
 
   @override
   @Deprecated('Cannot add points to a circle stroke.')
@@ -112,12 +117,13 @@ class CircleStroke extends Stroke {
 
   @override
   String toSvgPath() {
+    if (geometry != null) return super.toSvgPath();
     return 'M${center.dx},${center.dy} m${-radius},0 a$radius,$radius 0 1,0 ${radius * 2},0 a$radius,$radius 0 1,0 ${-radius * 2},0';
   }
 
   @override
   double get maxY {
-    return center.dy + radius;
+    return geometry == null ? center.dy + radius : super.maxY;
   }
 
   @override
@@ -151,5 +157,5 @@ class CircleStroke extends Stroke {
     toolId: toolId,
     center: center,
     radius: radius,
-  );
+  )..restoreShape(this);
 }

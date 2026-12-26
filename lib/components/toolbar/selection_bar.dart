@@ -18,7 +18,6 @@ enum SelectionAction {
   flipY,
   front,
   back,
-  ratio,
   copy,
   cut,
   lock,
@@ -34,12 +33,10 @@ class SelectionBar extends StatefulWidget {
     required this.duplicateSelection,
     required this.deleteSelection,
     required this.action,
-    required this.ratio,
   });
   final VoidCallback? editPoints;
   final VoidCallback duplicateSelection, deleteSelection;
   final void Function(SelectionAction, num?) action;
-  final bool ratio;
   @override
   State<SelectionBar> createState() => _SelectionBarState();
 }
@@ -95,22 +92,17 @@ class _SelectionBarState extends State<SelectionBar> {
             icon: DockGlyph(glyph),
           ),
         );
-    Widget row(
-      String text,
-      SelectionAction command, {
-      bool enabled = true,
-      bool active = false,
-    }) => TextButton(
-      style: TextButton.styleFrom(
-        alignment: Alignment.centerLeft,
-        minimumSize: const Size(240, 44),
-        foregroundColor: active ? Colors.white : accent,
-        backgroundColor: active ? FloatingDock.purple : null,
-        disabledForegroundColor: const Color(0xff9990aa),
-      ),
-      onPressed: enabled ? () => run(command) : null,
-      child: Text(text),
-    );
+    Widget row(String text, SelectionAction command, {bool enabled = true}) =>
+        TextButton(
+          style: TextButton.styleFrom(
+            alignment: Alignment.centerLeft,
+            minimumSize: const Size(240, 44),
+            foregroundColor: accent,
+            disabledForegroundColor: const Color(0xff9990aa),
+          ),
+          onPressed: enabled ? () => run(command) : null,
+          child: Text(text),
+        );
     final points =
         s.images.isEmpty && s.strokes.singleOrNull?.editableGeometry != null;
     final grouped = s.commonGroup != null;
@@ -171,7 +163,6 @@ class _SelectionBarState extends State<SelectionBar> {
             row(l.flipY, .flipY, enabled: s.images.isEmpty),
             row(l.front, .front),
             row(l.back, .back),
-            row(l.ratio, .ratio, active: widget.ratio),
             row(l.copy, .copy),
             row(l.cut, .cut),
             row(l.lock, .lock),
