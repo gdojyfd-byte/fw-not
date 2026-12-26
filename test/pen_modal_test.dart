@@ -68,6 +68,18 @@ void main() {
         }
       }
       await show(fountain);
+      final fluid = find.text(t.editor.penOptions.fluidWriting);
+      expect(stows.fluidWriting.value, isTrue);
+      await tester.ensureVisible(fluid);
+      await tester.tap(fluid);
+      await tester.pumpAndSettle();
+      expect(stows.fluidWriting.value, isFalse);
+      await show(ball);
+      await tester.ensureVisible(fluid);
+      await tester.tap(fluid);
+      await tester.pumpAndSettle();
+      expect(stows.fluidWriting.value, isTrue);
+      await show(fountain);
       for (final name in [
         t.editor.penOptions.fountain,
         t.editor.penOptions.natural,

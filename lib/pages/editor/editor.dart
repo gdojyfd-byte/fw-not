@@ -1562,6 +1562,7 @@ class EditorState extends State<Editor> {
         dragPageIndex!,
         currentPressure,
         time: details.sourceTimeStamp,
+        stylus: details.kind == .stylus,
         scale: page.renderBox!.getTransformTo(null).approxScale,
       );
       if (HoldLine.appliesTo(

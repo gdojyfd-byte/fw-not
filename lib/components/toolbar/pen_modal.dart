@@ -159,6 +159,14 @@ class _PenModalState<T extends Pen> extends State<PenModal<T>> {
             feel.stability,
             (v) => update(feel.adjust(stability: v)),
           ),
+          if (fountain || pen.toolId == .ballpointPen)
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(labels.fluidWriting),
+              value: stows.fluidWriting.value,
+              onChanged: (value) =>
+                  setState(() => stows.fluidWriting.value = value),
+            ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: Text(labels.drawHold),

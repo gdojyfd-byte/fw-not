@@ -316,6 +316,7 @@ editor:
     liveliness: Liveliness
     sensitivity: Pressure sensitivity
     stability: Stroke stabilization
+    fluidWriting: Fluid writing
     reset: Reset to defaults
     drawHold: Draw and hold
     cursor: Cursor

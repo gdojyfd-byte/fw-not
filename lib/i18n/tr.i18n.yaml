@@ -316,6 +316,7 @@ editor:
     liveliness: Canlılık
     sensitivity: Basınç duyarlılığı
     stability: Çizgi sabitleme
+    fluidWriting: Akıcı yazım
     reset: Varsayılana dön
     drawHold: Çiz ve tut
     cursor: İmleç

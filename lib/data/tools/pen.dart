@@ -84,11 +84,16 @@ class Pen extends Tool {
     double? pressure, {
     Duration? time,
     double scale = 1,
+    bool stylus = false,
   }) {
+    final fluid = stylus && stows.fluidWriting.value;
     currentStroke = Stroke(
       color: color,
       pressureEnabled: pressureEnabled,
-      options: options.detached(complete: false),
+      options: options.detached(
+        // Use the same raw endpoint and curved outline before and after lift.
+        complete: fluid && toolId == .ballpointPen,
+      ),
       pageIndex: pageIndex,
       page: page,
       toolId: toolId,
@@ -100,6 +105,7 @@ class Pen extends Tool {
           feel,
           toolId == .fountainPen,
           scale,
+          fluid: fluid,
           pace: pressure == null ? _pointerPace : _stylusPace,
         )
         ..addSample(position, pressure, time);

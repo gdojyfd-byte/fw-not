@@ -308,6 +308,11 @@ class Stows {
         volatile: !_isOnMainIsolate,
       ),
   };
+  final fluidWriting = PlainStow(
+    'fluidWriting',
+    true,
+    volatile: !_isOnMainIsolate,
+  );
   final penFeels = {
     for (final id in pens)
       id: PlainStow.json(
@@ -326,6 +331,7 @@ class Stows {
   );
   Future<void> loadPenFeels() async {
     await Future.wait([
+      fluidWriting.waitUntilRead(),
       _feelMigrated.waitUntilRead(),
       lastFountainPenOptions.waitUntilRead(),
       for (final pref in penCursors.values) pref.waitUntilRead(),

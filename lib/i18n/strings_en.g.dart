@@ -1201,6 +1201,9 @@ class Translations$editor$penOptions$en {
 	/// en: 'Stroke stabilization'
 	String get stability => 'Stroke stabilization';
 
+	/// en: 'Fluid writing'
+	String get fluidWriting => 'Fluid writing';
+
 	/// en: 'Reset to defaults'
 	String get reset => 'Reset to defaults';
 

@@ -737,6 +737,7 @@ class _Translations$editor$penOptions$tr extends Translations$editor$penOptions$
 	@override String get liveliness => 'Canlılık';
 	@override String get sensitivity => 'Basınç duyarlılığı';
 	@override String get stability => 'Çizgi sabitleme';
+	@override String get fluidWriting => 'Akıcı yazım';
 	@override String get reset => 'Varsayılana dön';
 	@override String get drawHold => 'Çiz ve tut';
 	@override String get cursor => 'İmleç';

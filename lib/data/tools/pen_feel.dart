@@ -113,9 +113,15 @@ class WritingPace {
 /// Refit only the trailing window as samples arrive. The first and last
 /// positions are always raw, so lifting the pen never requires a final pass.
 class InkDynamics {
-  new(this.feel, this.fountain, this.scale, {WritingPace? pace})
-    : _pace = pace,
-      _speedScale = pace?.factor ?? 1;
+  new(
+    this.feel,
+    this.fountain,
+    this.scale, {
+    WritingPace? pace,
+    this.fluid = false,
+  }) : _pace = pace,
+       _speedScale = pace?.factor ?? 1;
+  final bool fluid;
   final WritingPace? _pace;
   final double _speedScale;
   bool get _natural => fountain && feel.liveliness != null;
@@ -195,10 +201,7 @@ class InkDynamics {
     }
 
     if (feel.stability > 0) {
-      // Keep the last sample provisional until it has moved far enough.
-      if (_tail.length >= 2 &&
-          (_tail.last.point - _tail[_tail.length - 2].point).distance * scale <
-              1.5) {
+      if (_tail.length >= 2 && _replaceTip(point)) {
         _tail.removeLast();
         if (_entry.isNotEmpty) _entry.removeLast();
         points.removeLast();
@@ -229,6 +232,22 @@ class InkDynamics {
       }
     }
     if (feel.stability > 0) _smooth(points);
+  }
+
+  bool _replaceTip(Offset next) {
+    final previous = _tail[_tail.length - 2].point;
+    final step = _tail.last.point - previous;
+    final length = step.distance * scale;
+    if (!fluid || !_natural || length < .5 || length >= 1.5) {
+      return length < 1.5;
+    }
+    // Keep the original spacing on straight runs. Retain fine movements
+    // when skipping the provisional sample would cut across a bend.
+    final outgoing = next - _tail.last.point;
+    if (step.dx * outgoing.dx + step.dy * outgoing.dy < 0) return false;
+    final chord = next - previous;
+    final area = (step.dx * chord.dy - step.dy * chord.dx).abs();
+    return area * scale < .05 * chord.distance;
   }
 
   double _naturalPressure(double size, double dt) {
