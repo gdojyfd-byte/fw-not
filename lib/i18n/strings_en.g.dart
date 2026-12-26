@@ -1356,6 +1356,8 @@ class Translations$editor$fwSelection$en {
 
 	/// en: 'Lasso'
 	String get lasso => 'Lasso';
+	String get pen => 'Pen';
+	String get eraser => 'Eraser';
 
 	/// en: 'Shape'
 	String get form => 'Shape';

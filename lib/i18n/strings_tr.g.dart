@@ -807,6 +807,8 @@ class _Translations$editor$fwSelection$tr extends Translations$editor$fwSelectio
 
 	// Translations
 	@override String get lasso => 'Kement';
+	@override String get pen => 'Kalem';
+	@override String get eraser => 'Silgi';
 	@override String get form => 'Biçim';
 	@override String get free => 'Serbest';
 	@override String get rect => 'Dikdörtgen';

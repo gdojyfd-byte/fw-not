@@ -362,6 +362,8 @@ editor:
     delete: Delete
   fwSelection:
     lasso: Lasso
+    pen: Pen
+    eraser: Eraser
     form: Shape
     free: Freehand
     rect: Rectangle

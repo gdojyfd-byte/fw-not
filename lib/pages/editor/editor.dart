@@ -1255,7 +1255,9 @@ class EditorState extends State<Editor> {
     autosaveAfterDelay();
   }
 
+  final _selectionMenuKey = GlobalKey<SelectionBarState>();
   Widget _selectionMenu() => SelectionBar(
+    key: _selectionMenuKey,
     action: _selectionAction,
     duplicateSelection: () {
       final select = currentTool as Select;
@@ -2602,7 +2604,11 @@ class EditorState extends State<Editor> {
 
             if (mounted) setState(() {});
           },
-          currentTool: currentTool,
+          getTool: () => currentTool,
+          canvasPopupOpen: () =>
+              _pasteAt != null ||
+              _capture != null ||
+              _selectionMenuKey.currentState?.panelOpen == true,
           setColor: (color) {
             setState(() {
               stows.recentColors.save(color);

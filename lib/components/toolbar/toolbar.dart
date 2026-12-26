@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_quill/flutter_quill.dart';
 import 'package:keybinder/keybinder.dart';
@@ -32,7 +35,8 @@ class Toolbar extends StatefulWidget {
     required this.hidden,
     required this.readOnly,
     required this.setTool,
-    required this.currentTool,
+    required this.getTool,
+    required this.canvasPopupOpen,
     required this.setColor,
     required this.quillFocus,
     required this.textEditing,
@@ -54,7 +58,10 @@ class Toolbar extends StatefulWidget {
   final bool readOnly;
 
   final ValueChanged<Tool> setTool;
-  final Tool currentTool;
+  // Several key events may arrive before the editor rebuilds.
+  final Tool Function() getTool;
+  Tool get currentTool => getTool();
+  final bool Function() canvasPopupOpen;
   final ValueChanged<Color> setColor;
 
   final ValueNotifier<QuillStruct?> quillFocus;
@@ -93,14 +100,14 @@ class _ToolbarState extends State<Toolbar> {
   _Popup popup = .hidden;
   var _slot = 0;
   void _closeOptions() => setState(() => popup = .quick);
-  void _choose(Tool tool) {
+  void _choose(Tool tool, {bool shortcut = false}) {
     Tooltip.dismissAllToolTips();
     final same =
         widget.currentTool == tool ||
         tool is Eraser && widget.currentTool is Eraser;
     setState(() {
       showColorOptions = showExportOptions = false;
-      popup = same && popup != .hidden ? .hidden : .quick;
+      popup = !shortcut && same && popup != .hidden ? .hidden : .quick;
     });
     if (!same) widget.setTool(tool);
   }
@@ -192,9 +199,81 @@ class _ToolbarState extends State<Toolbar> {
     );
   }
 
+  Timer? _secondW;
+  final _contacts = <int>{};
+
+  void _pointer(PointerEvent event) {
+    if (event is PointerDownEvent) {
+      _secondW?.cancel();
+      _contacts.add(event.pointer);
+    } else if (event is PointerUpEvent || event is PointerCancelEvent) {
+      _contacts.remove(event.pointer);
+    }
+  }
+
+  bool get _activeEditor =>
+      ModalRoute.isCurrentOf(context) == true &&
+      TickerMode.valuesOf(context).enabled;
+
+  bool get _blocked {
+    final keyboard = HardwareKeyboard.instance;
+    return widget.readOnly ||
+        !_activeEditor ||
+        _contacts.isNotEmpty ||
+        Pen.currentStroke != null ||
+        keyboard.isControlPressed ||
+        keyboard.isAltPressed ||
+        keyboard.isMetaPressed ||
+        keyboard.isLogicalKeyPressed(LogicalKeyboardKey.altGraph) ||
+        keyboard.isLogicalKeyPressed(LogicalKeyboardKey.superKey) ||
+        showColorOptions ||
+        showExportOptions ||
+        (popup != .hidden && popup != .quick) ||
+        widget.canvasPopupOpen() ||
+        widget.quillFocus.value?.focusNode.hasFocus == true ||
+        primaryFocus?.context?.findAncestorStateOfType<EditableTextState>() !=
+            null;
+  }
+
+  KeyEventResult _shortcut(KeyEvent event) {
+    if (event is! KeyDownEvent || event.synthesized) return .ignored;
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.shiftLeft ||
+        key == LogicalKeyboardKey.shiftRight ||
+        key == LogicalKeyboardKey.capsLock)
+      return .ignored;
+
+    final again = _secondW?.isActive == true;
+    _secondW?.cancel();
+    if ((key != LogicalKeyboardKey.keyW && key != LogicalKeyboardKey.keyE) ||
+        _blocked)
+      return .ignored;
+    if (key == LogicalKeyboardKey.keyE) {
+      _choose(Eraser(), shortcut: true);
+    } else if (again) {
+      _choose(Select.currentSelect, shortcut: true);
+    } else {
+      _choose(Pen.currentPen, shortcut: true);
+      // Only the second press expires. Selecting the pen never waits.
+      _secondW = Timer(
+        const Duration(milliseconds: 400),
+        () => _secondW = null,
+      );
+    }
+    return .handled;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_activeEditor) _secondW?.cancel();
+  }
+
   @override
   void initState() {
     _assignKeybindings();
+    FocusManager.instance.addEarlyKeyEventHandler(_shortcut);
+    GestureBinding.instance.pointerRouter.addGlobalRoute(_pointer);
 
     DynamicMaterialApp.addFullscreenListener(_setState);
 
@@ -243,7 +322,7 @@ class _ToolbarState extends State<Toolbar> {
 
   void _removeKeybindings() {
     if (_ctrlF != null) Keybinder.remove(_ctrlF!);
-    if (_ctrlE != null) Keybinder.remove(_ctrlE!);
+    if (_ctrlE != null) Keybinder.remove(_ctrlE!, toggleEraser);
     if (_ctrlC != null) Keybinder.remove(_ctrlC!);
     if (_ctrlShiftS != null) Keybinder.remove(_ctrlShiftS!);
     if (_f11 != null) Keybinder.remove(_f11!);
@@ -251,6 +330,8 @@ class _ToolbarState extends State<Toolbar> {
   }
 
   void toggleEraser() {
+    // Keybinder dispatches Ctrl+E to every mounted editor.
+    if (!_activeEditor) return;
     popup = .hidden;
     widget.setTool(Eraser()); // this toggles eraser
   }
@@ -288,6 +369,11 @@ class _ToolbarState extends State<Toolbar> {
     };
 
     final labels = t.editor.toolbar;
+    final tools = t.editor.fwSelection;
+    final desktop = switch (Theme.of(context).platform) {
+      .macOS || .linux || .windows => true,
+      _ => false,
+    };
     final editable = !widget.readOnly;
     Color swatch(Color ink) => ink.withInversion(invert).withAlpha(255);
 
@@ -325,14 +411,19 @@ class _ToolbarState extends State<Toolbar> {
           groupId: _lassoKey,
           child: ToolbarIconButton(
             key: _lassoKey,
-            tooltip: labels.select,
+            tooltip: desktop ? '${tools.lasso} (W, W)' : labels.select,
             selected: widget.currentTool is Select,
             enabled: editable,
             onPressed: () => _choose(Select.currentSelect),
             child: const DockGlyph(.lasso),
           ),
         ),
-        penButton(Pen.currentPen, Pen.currentPen.name, .pen, .pen),
+        penButton(
+          Pen.currentPen,
+          desktop ? '${tools.pen} (W)' : Pen.currentPen.name,
+          .pen,
+          .pen,
+        ),
         penButton(Pencil.currentPencil, t.editor.pens.pencil, .pencil, .pencil),
         penButton(
           Highlighter.currentHighlighter,
@@ -361,7 +452,7 @@ class _ToolbarState extends State<Toolbar> {
           child: const DockGlyph(.laser),
         ),
         ToolbarIconButton(
-          tooltip: labels.toggleEraser,
+          tooltip: desktop ? '${tools.eraser} (E)' : labels.toggleEraser,
           selected: widget.currentTool is Eraser,
           enabled: editable,
           onPressed: () => _choose(Eraser()),
@@ -504,6 +595,9 @@ class _ToolbarState extends State<Toolbar> {
       DynamicMaterialApp.setFullscreen(false, updateSystem: true);
     }
 
+    _secondW?.cancel();
+    GestureBinding.instance.pointerRouter.removeGlobalRoute(_pointer);
+    FocusManager.instance.removeEarlyKeyEventHandler(_shortcut);
     _removeKeybindings();
     super.dispose();
   }

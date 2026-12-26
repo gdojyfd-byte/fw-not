@@ -121,7 +121,7 @@ void main() {
     tester,
   ) async {
     await open(tester);
-    await tester.tap(find.byTooltip(Pen.currentPen.name));
+    await tester.tap(find.byTooltip('${t.editor.fwSelection.pen} (W)'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip(t.editor.fwSelection.allSettings));
     await tester.pumpAndSettle();
@@ -243,7 +243,7 @@ void main() {
     addTearDown(() => stows.lastTool.value = previousTool);
     stows.accentColor.value = const Color(0xff100522);
     addTearDown(() => stows.accentColor.value = old);
-    final button = find.byTooltip(t.editor.toolbar.select);
+    final button = find.byTooltip('${t.editor.fwSelection.lasso} (W, W)');
     final settings = find.byKey(const ValueKey('lasso-settings'));
     await tester.tap(button);
     await tester.pumpAndSettle();
@@ -309,7 +309,7 @@ void main() {
       final editor = tester.state<EditorState>(find.byType(Editor));
       final pen = Pen.currentPen;
       final page = editor.coreInfo.pages.first;
-      final tool = find.byTooltip(pen.name);
+      final tool = find.byTooltip('${t.editor.fwSelection.pen} (W)');
       final quick = find.byKey(const ValueKey('fw-quick'));
       final slot = stows.quickWidths[pen.toolId]!.first;
       final original = slot.value,
@@ -418,7 +418,7 @@ void main() {
         expect(tester.takeException(), isNull);
       }
 
-      await tester.tap(find.byTooltip(Pen.currentPen.name));
+      await tester.tap(find.byTooltip('${t.editor.fwSelection.pen} (W)'));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip(t.editor.fwSelection.allSettings));
       await tester.pumpAndSettle();

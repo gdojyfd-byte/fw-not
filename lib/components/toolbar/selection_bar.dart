@@ -41,11 +41,12 @@ class SelectionBar extends StatefulWidget {
   final VoidCallback duplicateSelection, deleteSelection;
   final void Function(SelectionAction, num?) action;
   @override
-  State<SelectionBar> createState() => _SelectionBarState();
+  State<SelectionBar> createState() => SelectionBarState();
 }
 
-class _SelectionBarState extends State<SelectionBar> {
+class SelectionBarState extends State<SelectionBar> {
   var tab = '';
+  bool get panelOpen => tab.isNotEmpty;
   var mouseHover = false;
   Timer? _closing;
   @override

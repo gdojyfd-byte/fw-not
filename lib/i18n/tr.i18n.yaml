@@ -362,6 +362,8 @@ editor:
     delete: Sil
   fwSelection:
     lasso: Kement
+    pen: Kalem
+    eraser: Silgi
     form: Biçim
     free: Serbest
     rect: Dikdörtgen
