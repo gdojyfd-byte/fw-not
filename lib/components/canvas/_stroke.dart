@@ -8,9 +8,11 @@ import 'package:one_dollar_unistroke_recognizer/one_dollar_unistroke_recognizer.
 import 'package:perfect_freehand/perfect_freehand.dart';
 import 'package:saber/components/canvas/_circle_stroke.dart';
 import 'package:saber/components/canvas/_rectangle_stroke.dart';
+import 'package:saber/components/canvas/live_ink_chunks.dart';
 import 'package:saber/data/extensions/list_extensions.dart';
 import 'package:saber/data/extensions/point_extensions.dart';
 import 'package:saber/data/tools/hold_geometry.dart';
+import 'package:saber/data/tools/pen_feel.dart';
 import 'package:sbn/has_size.dart';
 import 'package:sbn/tool_id.dart';
 
@@ -246,6 +248,44 @@ class Stroke {
     }..addAll(options.toJson());
   }
 
+  InkDynamics? _dynamics;
+  LiveInkChunks? _chunks;
+  InkDynamics? get dynamics => _dynamics;
+  set dynamics(InkDynamics? value) {
+    _dynamics = value;
+    _chunks = null;
+  }
+
+  void paintLive(Canvas canvas, Paint paint) {
+    if (_dynamics?.fountain == true &&
+        _geometry == null &&
+        paint.color.a == 1 &&
+        points.length > 128 &&
+        options.streamline == 0 &&
+        !options.simulatePressure &&
+        !options.end.taperEnabled) {
+      (_chunks ??= LiveInkChunks()).draw(
+        canvas,
+        paint,
+        points,
+        options,
+        smoothPathFromPolygon,
+      );
+    } else {
+      canvas.drawPath(highQualityPath, paint);
+    }
+  }
+
+  void addSample(Offset point, double? pressure, Duration? time) {
+    final filter = dynamics;
+    if (filter == null) {
+      addPoint(point, pressure);
+      return;
+    }
+    filter.add(points, options, point, pressureEnabled ? pressure : null, time);
+    markPolygonNeedsUpdating();
+  }
+
   void addPoint(Offset point, [double? pressure]) {
     if (!pressureEnabled) {
       pressure = null;
@@ -408,10 +448,11 @@ class Stroke {
   /// In addition, the line must be sufficiently long
   /// relative to [options.size].
   bool isStraightLine([int minLength = 5]) {
-    if (points.length < 3) return false;
+    final samples = dynamics?.raw ?? points;
+    if (samples.length < 3) return false;
 
     final recognized = recognizeUnistroke(
-      points,
+      samples,
       overrideReferenceUnistrokes: default$1Unistrokes
           .where((unistroke) => unistroke.name == DefaultUnistrokeNames.line)
           .toList(),
@@ -427,7 +468,7 @@ class Stroke {
 
   /// Bound both perpendicular error and backtracking. A narrow loop or a
   /// retraced letter can stay close to the axis without being a line.
-  bool followsLine(double tolerance) {
+  static bool followsLine(List<Offset> points, double tolerance) {
     if (points.length < 2) return false;
     final start = points.first;
     final dx = points.last.dx - start.dx;
@@ -530,7 +571,7 @@ class Stroke {
       Stroke(
           color: color,
           pressureEnabled: pressureEnabled,
-          options: options.copyWith(),
+          options: options.detached(),
           pageIndex: pageIndex,
           page: page,
           toolId: toolId,
