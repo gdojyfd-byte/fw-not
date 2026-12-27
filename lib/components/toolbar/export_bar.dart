@@ -38,6 +38,7 @@ class _ExportBarState extends State<ExportBar> {
     return () {
       setState(() => _currentlyExporting = exportFunction);
       exportFunction(context).then((_) {
+        if (!mounted) return;
         widget.toggleExportBar();
         setState(() => _currentlyExporting = null);
       });
@@ -88,6 +89,8 @@ class _ExportBarState extends State<ExportBar> {
     ];
 
     return Center(
+      widthFactor: 1,
+      heightFactor: 1,
       child: Padding(
         padding: const .all(8),
         child: SingleChildScrollView(

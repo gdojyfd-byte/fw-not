@@ -26,6 +26,7 @@ class Canvas extends StatelessWidget {
     required this.currentTool,
     required this.currentScale,
     this.placeholder = false,
+    this.overlay,
   });
 
   final String path;
@@ -43,6 +44,7 @@ class Canvas extends StatelessWidget {
   final Tool currentTool;
   final double currentScale;
   final bool placeholder;
+  final Widget? overlay;
 
   OnyxStrokeStyle _getOnyxTool(Tool currentTool) {
     if (placeholder) return OnyxStrokeStyle.pen;
@@ -114,20 +116,28 @@ class Canvas extends StatelessWidget {
                     strokeStyle: _getOnyxTool(currentTool),
                     strokeColor: _getOnyxColor(),
                     strokeWidth: _getOnyxWidth(),
-                    child: InnerCanvas(
-                      key: page.innerCanvasKey,
-                      pageIndex: pageIndex,
-                      redrawPageListenable: page,
-                      width: page.size.width,
-                      height: page.size.height,
-                      textEditing: textEditing,
-                      coreInfo: coreInfo,
-                      currentStroke: currentStroke,
-                      currentStrokeDetectedShape: currentStrokeDetectedShape,
-                      currentSelection: currentSelection,
-                      setAsBackground: setAsBackground,
-                      currentToolIsSelect: currentTool.toolId == ToolId.select,
-                      currentScale: currentScale,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        InnerCanvas(
+                          key: page.innerCanvasKey,
+                          pageIndex: pageIndex,
+                          redrawPageListenable: page,
+                          width: page.size.width,
+                          height: page.size.height,
+                          textEditing: textEditing,
+                          coreInfo: coreInfo,
+                          currentStroke: currentStroke,
+                          currentStrokeDetectedShape:
+                              currentStrokeDetectedShape,
+                          currentSelection: currentSelection,
+                          setAsBackground: setAsBackground,
+                          currentToolIsSelect:
+                              currentTool.toolId == ToolId.select,
+                          currentScale: currentScale,
+                        ),
+                        ?overlay,
+                      ],
                     ),
                   ),
                 )

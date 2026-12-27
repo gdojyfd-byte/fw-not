@@ -126,11 +126,18 @@ settings:
     shapeRecognitionDelay: Şekil tanıma gecikmesi
     holdToStraighten: Basılı tutunca düzelt
     holdShapes: Basılı tutunca şekilleri düzelt
+    circleSelect: Çemberle seç
+    drawingRecorder: Çizim kaydı (deneme)
+    shareRecording: Kaydı paylaş
+    lassoHints: Algılama ipucu
+    circleErase: Çemberi çizerek sil
     editShapes: Basılı tutunca şekilleri düzenle
     autoStraightenLines: Çizgileri otomatik düzleştir
     customDataDir: Özel Saber klasörü
     sentry: Hata raporlama
   prefDescriptions:
+    drawingRecorder: Son 20 çizginin konum, zaman ve basınç verileri yalnızca cihaz belleğinde tutulur. Kaydı kapatınca veya uygulamadan çıkınca silinir.
+    emptyRecording: Önce bir çizgi çizin.
     hyperlegibleFont: Atkinson Hyperlegible, görme sorunu yaşayanların okumasını kolaylaştıran bir fonttur
     allowInsecureConnections: (Önerilmez) Saber'ın kendinden imzalı/güvensiz sertifika kullanan sunuculara bağlanmasına izin verir
     preferGreyscale: E-mürekkep ekranlar için
@@ -167,6 +174,11 @@ settings:
   accentColorPicker:
     pickAColor: Bir renk seçin
   systemLanguage: Sistem dili
+  dockCorners:
+  - Sol üst
+  - Sağ üst
+  - Sağ alt
+  - Sol alt
   axisDirections:
   - Üst
   - Sağ
@@ -275,6 +287,9 @@ update:
   downloadNotAvailableYet: Bu indirme platformunuz için henüz hazır değil. Lütfen daha sonra tekrar deneyiniz.
 editor:
   toolbar:
+    lassoTouch: Dokunduğunu seç
+    lassoInside: İçindekileri seç
+    moveDock: Araç çubuğunu taşımak için sürükleyin
     toggleColors: Renklere geç (Ctrl C)
     select: Seç
     toggleEraser: Silgiyi aktifleştir (Ctrl E)
@@ -295,6 +310,21 @@ editor:
     laserPointer: Lazer işaretçi
   penOptions:
     size: Boyut
+    natural: Doğal
+    fountain: Dolma
+    sharpness: Uç keskinliği
+    liveliness: Canlılık
+    sensitivity: Basınç duyarlılığı
+    stability: Çizgi sabitleme
+    reset: Varsayılana dön
+    drawHold: Çiz ve tut
+    cursor: İmleç
+    matchPen: Kalemle aynı
+    fixed: Sabit
+    diameter: Çap
+    cursorBlack: Siyah
+    inkColor: Kalem rengi
+    opacity: Opaklık
   colors:
     colorPicker: Renk seçici
     customBrightnessHue: Seçili $b $h
@@ -330,6 +360,15 @@ editor:
     removeAsBackground: Arkaplanı kaldır
     delete: Sil
   selectionBar:
+    editPoints: Noktaları düzenle
+    lassoOpen: Çember kapanmadı
+    lassoSmall: Çember çok küçük
+    lassoMoved: Kalem oynadı
+    lassoEmpty: İçerik yok
+    lassoCurved: Çizgi fazla eğri
+    lassoShort: Çizgi taşmadı
+    lassoLate: 8 saniye geçti
+    erased: İçerik silindi
     delete: Sil
     duplicate: Çoğalt
   menu:

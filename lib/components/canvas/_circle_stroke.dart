@@ -61,6 +61,7 @@ class CircleStroke extends Stroke {
   @override
   Map<String, dynamic> toJson() {
     return {
+      ...selectionFlags,
       'shape': 'circle',
       'i': pageIndex,
       'cx': center.dx,

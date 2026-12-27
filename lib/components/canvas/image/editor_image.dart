@@ -27,6 +27,7 @@ part 'svg_editor_image.dart';
 sealed class EditorImage extends ChangeNotifier {
   /// id for this image, unique within a note
   int id;
+  var locked = false;
 
   /// The image's file extension, e.g. [".jpg"].
   /// This is used when "downloading" the image to the user's photo gallery.
@@ -125,7 +126,7 @@ sealed class EditorImage extends ChangeNotifier {
         isThumbnail: isThumbnail,
         sbnPath: sbnPath,
         assetCache: assetCache,
-      );
+      )..locked = json['fwLocked'] == true;
     } else if (extension == '.pdf') {
       return PdfEditorImage.fromJson(
         json,
@@ -133,7 +134,7 @@ sealed class EditorImage extends ChangeNotifier {
         isThumbnail: isThumbnail,
         sbnPath: sbnPath,
         assetCache: assetCache,
-      );
+      )..locked = json['fwLocked'] == true;
     } else {
       return PngEditorImage.fromJson(
         json,
@@ -141,13 +142,14 @@ sealed class EditorImage extends ChangeNotifier {
         isThumbnail: isThumbnail,
         sbnPath: sbnPath,
         assetCache: assetCache,
-      );
+      )..locked = json['fwLocked'] == true;
     }
   }
 
   @mustBeOverridden
   @mustCallSuper
   Map<String, dynamic> toJson(OrderedAssetCache assets) => {
+    if (locked) 'fwLocked': true,
     'id': id,
     'e': extension,
     'i': pageIndex,

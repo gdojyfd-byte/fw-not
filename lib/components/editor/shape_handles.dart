@@ -1,8 +1,7 @@
-import 'dart:math';
-
 import 'package:material_ui/material_ui.dart';
 import 'package:saber/components/canvas/_stroke.dart';
 import 'package:saber/components/toolbar/color_bar.dart';
+import 'package:saber/components/toolbar/dock_layout.dart';
 import 'package:saber/data/tools/hold_shape_config.dart';
 import 'package:saber/data/tools/shape_edit.dart';
 import 'package:saber/i18n/strings.g.dart';
@@ -116,6 +115,12 @@ class _ShapeHandlesState extends State<ShapeHandles> {
       final y = bottom + height <= limits.maxHeight
           ? bottom
           : bounds.top - height - HoldConfig.handleRadius;
+      final menu = DockLayout.avoid(
+        DockLayout.of(context),
+        limits.biggest,
+        const Size(width, height),
+        Offset(bounds.center.dx - width / 2, y),
+      );
       final labels = MaterialLocalizations.of(context);
       return Stack(
         fit: StackFit.expand,
@@ -148,11 +153,8 @@ class _ShapeHandlesState extends State<ShapeHandles> {
           ),
           if (!changed)
             Positioned(
-              left: (bounds.center.dx - width / 2).clamp(
-                0.0,
-                max(0.0, limits.maxWidth - width),
-              ),
-              top: y.clamp(0.0, max(0.0, limits.maxHeight - height)),
+              left: menu.dx,
+              top: menu.dy,
               width: width,
               height: height,
               child: Material(

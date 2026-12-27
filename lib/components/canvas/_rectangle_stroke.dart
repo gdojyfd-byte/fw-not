@@ -61,6 +61,7 @@ class RectangleStroke extends Stroke {
   @override
   Map<String, dynamic> toJson() {
     return {
+      ...selectionFlags,
       'shape': 'rect',
       'i': pageIndex,
       'rl': rect.left,

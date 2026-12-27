@@ -272,6 +272,8 @@ class _ColorBarState extends State<ColorBar> {
     ];
 
     return Center(
+      widthFactor: 1,
+      heightFactor: 1,
       child: Padding(
         padding: const .all(8),
         child: SingleChildScrollView(
