@@ -1,0 +1,111 @@
+import 'dart:math';
+
+import 'package:bson/bson.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:perfect_freehand/perfect_freehand.dart';
+import 'package:saber/components/canvas/_stroke.dart';
+import 'package:saber/data/editor/page.dart';
+import 'package:saber/data/flavor_config.dart';
+import 'package:saber/data/tools/pen.dart';
+import 'package:saber/data/tools/pen_feel.dart';
+import 'package:saber/data/tools/stroke_properties.dart';
+
+void main() {
+  setUpAll(() {
+    StrokeOptionsExtension.setDefaults();
+    FlavorConfig.setup();
+  });
+  test('only old defaults migrate and the selected width stays intact', () {
+    final old = Pen.defaultOptions.detached()..size = 13;
+    expect(PenFeel.migrate(old, Pen.defaultOptions), PenFeel.fountain);
+    expect(old.size, 13);
+    for (final custom in [
+      old.detached()..streamline = .2,
+      old.detached()..thinning = .8,
+      old.detached()..start.taperEnabled = true,
+    ]) {
+      expect(PenFeel.migrate(custom, Pen.defaultOptions).active, isFalse);
+    }
+  });
+  for (final stylus in [true, false]) {
+    test(
+      'speed tapers, short strokes and lift stability, pressure $stylus',
+      () {
+        final pen = Pen.fountainPen();
+        Stroke draw(int n, int ms) {
+          pen.onDragStart(
+            Offset.zero,
+            EditorPage(),
+            0,
+            stylus ? 0.51 : null,
+            time: Duration.zero,
+          );
+          for (var i = 1; i < n; i++) {
+            pen.onDragUpdate(
+              Offset(4.0 * i, .3 * sin(i.toDouble())),
+              stylus ? 0.5 + .025 * cos(i.toDouble()) : null,
+              Duration(milliseconds: i * ms),
+            );
+          }
+          final before = Pen.currentStroke!.highQualityPolygon;
+          final stroke = pen.onDragEnd()!;
+          expect(stroke.highQualityPolygon, before);
+          expect(stroke.highQualityPath.getBounds().isEmpty, isFalse);
+          final data = BsonCodec.deserialize(
+            BsonCodec.serialize(stroke.toJson()),
+          );
+          expect(data.containsKey('fwGeom'), isFalse);
+          final restored = Stroke.fromJson(
+            data,
+            fileVersion: 13,
+            pageIndex: 0,
+            page: EditorPage(),
+          );
+          expect(restored.options, stroke.options);
+          expect(
+            restored.highQualityPolygon.length,
+            stroke.highQualityPolygon.length,
+          );
+          return stroke;
+        }
+
+        final fast = draw(50, 4);
+        expect(fast.options.start.taperEnabled, isTrue);
+        expect(fast.options.end.taperEnabled, isTrue);
+        expect(
+          fast.points.every((p) => (p.pressure! - .5).abs() < .012),
+          isTrue,
+        );
+        expect(draw(50, 50).options.end.taperEnabled, isFalse);
+        expect(draw(1, 1).options.end.taperEnabled, isFalse);
+        expect(draw(2, 1).options.start.taperEnabled, isFalse);
+        expect(pen.options.start.taperEnabled, isFalse);
+        expect(fast.options.end.taperEnabled, isTrue);
+      },
+    );
+  }
+  test('zero pressure sensitivity, strong pressure and preserved corners', () {
+    for (final sensitivity in [0.0, .5]) {
+      final ink = InkDynamics(
+        PenFeel(active: true, pressure: sensitivity, stability: 1),
+        true,
+        1,
+      );
+      final options = StrokeOptions(size: 5);
+      final points = <PointVector>[];
+      for (var i = 0; i <= 40; i++) {
+        ink.add(
+          points,
+          options,
+          Offset(min(i, 20).toDouble(), max(0, i - 20).toDouble()),
+          i < 20 ? 0.15 : .9,
+          Duration(milliseconds: i * 15),
+        );
+      }
+      expect(points.any((p) => p.dx == 20 && p.dy == 0), isTrue);
+      final difference =
+          (points.last.pressure! - points.first.pressure!) * options.thinning;
+      expect(difference, sensitivity == 0 ? equals(0) : greaterThan(.2));
+    }
+  });
+}
