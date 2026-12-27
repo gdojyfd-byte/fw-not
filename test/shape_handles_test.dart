@@ -66,6 +66,7 @@ void main() {
     expect((stroke.copy()..addPoint(end)).editableGeometry, isNull);
 
     Future<void> select(Offset position, PointerDeviceKind kind) async {
+      await tester.pump(const Duration(milliseconds: 800));
       final press = await tester.startGesture(position, kind: kind);
       await tester.pump(const Duration(milliseconds: 499));
       expect(handles, findsNothing);
@@ -96,6 +97,7 @@ void main() {
     editor.undo();
     await tester.pump();
 
+    await tester.pump(const Duration(milliseconds: 800));
     final writing = await tester.startGesture(
       centre,
       kind: PointerDeviceKind.stylus,

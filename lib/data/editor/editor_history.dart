@@ -285,3 +285,11 @@ class const HistoricReshape({
   HistoricReshape reverse() =>
       .new(stroke: stroke, before: after, after: before);
 }
+
+class const HistoricSelection({
+  required final VoidCallback restore,
+  required final VoidCallback replay,
+}) extends Historic {
+  @override
+  HistoricSelection reverse() => .new(restore: replay, replay: restore);
+}

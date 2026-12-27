@@ -95,6 +95,8 @@ void main() {
         // index 0 is inside (100% in the selection)
         TestImage(dstRect: const .fromLTWH(0, 0, 10, 10)),
         // index 1 is inside (> 70% in the selection)
+        TestImage(dstRect: const .fromLTWH(0, 0, 10 / 0.75, 10)),
+        // 75% along both axes is only 56.25% of the image area.
         TestImage(dstRect: const .fromLTWH(0, 0, 10 / 0.75, 10 / 0.75)),
         // index 2 is outside (< 70% in the selection)
         TestImage(dstRect: const .fromLTWH(0, 0, 10 / 0.6, 10 / 0.6)),
@@ -121,6 +123,40 @@ void main() {
         select.selectResult.strokes,
         isEmpty,
         reason: 'No strokes should be selected',
+      );
+      final tip = TestImage(dstRect: const .fromLTWH(9.95, 2, 30, 30));
+      final locked = TestImage(dstRect: const .fromLTWH(1, 1, 5, 5))
+        ..locked = true;
+      expect(
+        Select.inside(select.selectResult.path, 0, [], [
+          tip,
+          locked,
+        ], touch: true).images,
+        [tip],
+      );
+      tip.groupId = 'mixed';
+      final far = _strokeWithColor(Colors.black)
+        ..groupId = 'mixed'
+        ..addPoint(const Offset(70, 70));
+      final mixed = Select.inside(
+        select.selectResult.path,
+        0,
+        [far],
+        [tip],
+        touch: true,
+      );
+      expect(mixed.strokes, [far]);
+      expect(mixed.images, [tip]);
+      expect(
+        Select.inside(
+          select.selectResult.path,
+          0,
+          [far],
+          [tip],
+          touch: true,
+          filter: const LassoFilter(types: 1),
+        ).isEmpty,
+        isTrue,
       );
     });
 

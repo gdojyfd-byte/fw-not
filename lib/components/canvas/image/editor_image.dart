@@ -27,6 +27,8 @@ part 'svg_editor_image.dart';
 sealed class EditorImage extends ChangeNotifier {
   /// id for this image, unique within a note
   int id;
+  String? groupId;
+  var locked = false;
 
   /// The image's file extension, e.g. [".jpg"].
   /// This is used when "downloading" the image to the user's photo gallery.
@@ -120,34 +122,48 @@ sealed class EditorImage extends ChangeNotifier {
     final extension = json['e'] as String?;
     if (extension == '.svg') {
       return SvgEditorImage.fromJson(
-        json,
-        inlineAssets: inlineAssets,
-        isThumbnail: isThumbnail,
-        sbnPath: sbnPath,
-        assetCache: assetCache,
-      );
+          json,
+          inlineAssets: inlineAssets,
+          isThumbnail: isThumbnail,
+          sbnPath: sbnPath,
+          assetCache: assetCache,
+        )
+        ..locked = json['fwLocked'] == true
+        ..groupId = json['fwGroup'] is String
+            ? json['fwGroup'] as String
+            : null;
     } else if (extension == '.pdf') {
       return PdfEditorImage.fromJson(
-        json,
-        inlineAssets: inlineAssets,
-        isThumbnail: isThumbnail,
-        sbnPath: sbnPath,
-        assetCache: assetCache,
-      );
+          json,
+          inlineAssets: inlineAssets,
+          isThumbnail: isThumbnail,
+          sbnPath: sbnPath,
+          assetCache: assetCache,
+        )
+        ..locked = json['fwLocked'] == true
+        ..groupId = json['fwGroup'] is String
+            ? json['fwGroup'] as String
+            : null;
     } else {
       return PngEditorImage.fromJson(
-        json,
-        inlineAssets: inlineAssets,
-        isThumbnail: isThumbnail,
-        sbnPath: sbnPath,
-        assetCache: assetCache,
-      );
+          json,
+          inlineAssets: inlineAssets,
+          isThumbnail: isThumbnail,
+          sbnPath: sbnPath,
+          assetCache: assetCache,
+        )
+        ..locked = json['fwLocked'] == true
+        ..groupId = json['fwGroup'] is String
+            ? json['fwGroup'] as String
+            : null;
     }
   }
 
   @mustBeOverridden
   @mustCallSuper
   Map<String, dynamic> toJson(OrderedAssetCache assets) => {
+    if (locked) 'fwLocked': true,
+    if (groupId != null) 'fwGroup': groupId,
     'id': id,
     'e': extension,
     'i': pageIndex,

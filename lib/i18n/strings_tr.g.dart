@@ -110,6 +110,12 @@ class _Translations$settings$tr extends Translations$settings$en {
 	@override late final _Translations$settings$layoutSizes$tr layoutSizes = _Translations$settings$layoutSizes$tr._(_root);
 	@override late final _Translations$settings$accentColorPicker$tr accentColorPicker = _Translations$settings$accentColorPicker$tr._(_root);
 	@override String get systemLanguage => 'Sistem dili';
+	@override List<String> get dockCorners => [
+		'Sol üst',
+		'Sağ üst',
+		'Sağ alt',
+		'Sol alt',
+	];
 	@override List<String> get axisDirections => [
 		'Üst',
 		'Sağ',
@@ -223,6 +229,7 @@ class _Translations$editor$tr extends Translations$editor$en {
 	@override late final _Translations$editor$penOptions$tr penOptions = _Translations$editor$penOptions$tr._(_root);
 	@override late final _Translations$editor$colors$tr colors = _Translations$editor$colors$tr._(_root);
 	@override late final _Translations$editor$imageOptions$tr imageOptions = _Translations$editor$imageOptions$tr._(_root);
+	@override late final _Translations$editor$fwSelection$tr fwSelection = _Translations$editor$fwSelection$tr._(_root);
 	@override late final _Translations$editor$selectionBar$tr selectionBar = _Translations$editor$selectionBar$tr._(_root);
 	@override late final _Translations$editor$menu$tr menu = _Translations$editor$menu$tr._(_root);
 	@override late final _Translations$editor$photoPdfError$tr photoPdfError = _Translations$editor$photoPdfError$tr._(_root);
@@ -460,6 +467,11 @@ class _Translations$settings$prefLabels$tr extends Translations$settings$prefLab
 	@override String get shapeRecognitionDelay => 'Şekil tanıma gecikmesi';
 	@override String get holdToStraighten => 'Basılı tutunca düzelt';
 	@override String get holdShapes => 'Basılı tutunca şekilleri düzelt';
+	@override String get circleSelect => 'Çemberle seç';
+	@override String get drawingRecorder => 'Çizim kaydı (deneme)';
+	@override String get shareRecording => 'Kaydı paylaş';
+	@override String get lassoHints => 'Algılama ipucu';
+	@override String get circleErase => 'Çemberi çizerek sil';
 	@override String get editShapes => 'Basılı tutunca şekilleri düzenle';
 	@override String get autoStraightenLines => 'Çizgileri otomatik düzleştir';
 	@override String get customDataDir => 'Özel Saber klasörü';
@@ -473,6 +485,8 @@ class _Translations$settings$prefDescriptions$tr extends Translations$settings$p
 	final TranslationsTr _root; // ignore: unused_field
 
 	// Translations
+	@override String get drawingRecorder => 'Son 20 çizginin konum, zaman ve basınç verileri yalnızca cihaz belleğinde tutulur. Kaydı kapatınca veya uygulamadan çıkınca silinir.';
+	@override String get emptyRecording => 'Önce bir çizgi çizin.';
 	@override String get hyperlegibleFont => 'Atkinson Hyperlegible, görme sorunu yaşayanların okumasını kolaylaştıran bir fonttur';
 	@override String get allowInsecureConnections => '(Önerilmez) Saber\'ın kendinden imzalı/güvensiz sertifika kullanan sunuculara bağlanmasına izin verir';
 	@override String get preferGreyscale => 'E-mürekkep ekranlar için';
@@ -678,6 +692,9 @@ class _Translations$editor$toolbar$tr extends Translations$editor$toolbar$en {
 	final TranslationsTr _root; // ignore: unused_field
 
 	// Translations
+	@override String get lassoTouch => 'Dokunduğunu seç';
+	@override String get lassoInside => 'İçindekileri seç';
+	@override String get moveDock => 'Araç çubuğunu taşımak için sürükleyin';
 	@override String get toggleColors => 'Renklere geç (Ctrl C)';
 	@override String get select => 'Seç';
 	@override String get toggleEraser => 'Silgiyi aktifleştir (Ctrl E)';
@@ -714,6 +731,21 @@ class _Translations$editor$penOptions$tr extends Translations$editor$penOptions$
 
 	// Translations
 	@override String get size => 'Boyut';
+	@override String get natural => 'Doğal';
+	@override String get fountain => 'Dolma';
+	@override String get sharpness => 'Uç keskinliği';
+	@override String get liveliness => 'Canlılık';
+	@override String get sensitivity => 'Basınç duyarlılığı';
+	@override String get stability => 'Çizgi sabitleme';
+	@override String get reset => 'Varsayılana dön';
+	@override String get drawHold => 'Çiz ve tut';
+	@override String get cursor => 'İmleç';
+	@override String get matchPen => 'Kalemle aynı';
+	@override String get fixed => 'Sabit';
+	@override String get diameter => 'Çap';
+	@override String get cursorBlack => 'Siyah';
+	@override String get inkColor => 'Kalem rengi';
+	@override String get opacity => 'Opaklık';
 }
 
 // Path: editor.colors
@@ -766,6 +798,50 @@ class _Translations$editor$imageOptions$tr extends Translations$editor$imageOpti
 	@override String get delete => 'Sil';
 }
 
+// Path: editor.fwSelection
+class _Translations$editor$fwSelection$tr extends Translations$editor$fwSelection$en {
+	_Translations$editor$fwSelection$tr._(TranslationsTr root) : this._root = root, super.internal(root);
+
+	final TranslationsTr _root; // ignore: unused_field
+
+	// Translations
+	@override String get lasso => 'Kement';
+	@override String get form => 'Biçim';
+	@override String get free => 'Serbest';
+	@override String get rect => 'Dikdörtgen';
+	@override String get rule => 'Neyi alsın';
+	@override String get include => 'Kilitlileri de seç';
+	@override String get capture => 'Ekran görüntüsü al';
+	@override String get types => 'Şunları seç';
+	@override String get pens => 'Dolma ve tükenmez';
+	@override String get pencil => 'Kurşun';
+	@override String get marker => 'Fosforlu';
+	@override String get shape => 'Şekil';
+	@override String get photo => 'Resim';
+	@override String get color => 'Renk';
+	@override String get width => 'Kalınlık';
+	@override String get angle => 'Açı';
+	@override String get correct => 'Şekle düzelt';
+	@override String get more => 'Diğer';
+	@override String get flipX => 'Yatay çevir';
+	@override String get flipY => 'Dikey çevir';
+	@override String get front => 'En öne al';
+	@override String get back => 'En arkaya al';
+	@override String get ratio => 'En-boy oranını koru';
+	@override String get copy => 'Kopyala';
+	@override String get cut => 'Kes';
+	@override String get lock => 'Kilitle';
+	@override String get unlock => 'Kilidi aç';
+	@override String get group => 'Grupla';
+	@override String get ungroup => 'Grubu çöz';
+	@override String get share => 'Görüntü olarak paylaş';
+	@override String get blocked => 'Kayıt biçimi resimlerde döndürme ve çevirmeyi, eski dikdörtgenlerde döndürmeyi desteklemiyor.';
+	@override String get locked => 'Kilitli öğeler yalnızca kopyalanabilir veya açılabilir.';
+	@override String get failed => 'İşlem tamamlanamadı';
+	@override String get copied => 'Kopyalandı';
+	@override String get noShape => 'Şekil tanınamadı';
+}
+
 // Path: editor.selectionBar
 class _Translations$editor$selectionBar$tr extends Translations$editor$selectionBar$en {
 	_Translations$editor$selectionBar$tr._(TranslationsTr root) : this._root = root, super.internal(root);
@@ -773,6 +849,15 @@ class _Translations$editor$selectionBar$tr extends Translations$editor$selection
 	final TranslationsTr _root; // ignore: unused_field
 
 	// Translations
+	@override String get editPoints => 'Noktaları düzenle';
+	@override String get lassoOpen => 'Çember kapanmadı';
+	@override String get lassoSmall => 'Çember çok küçük';
+	@override String get lassoMoved => 'Kalem oynadı';
+	@override String get lassoEmpty => 'İçerik yok';
+	@override String get lassoCurved => 'Çizgi fazla eğri';
+	@override String get lassoShort => 'Çizgi taşmadı';
+	@override String get lassoLate => '8 saniye geçti';
+	@override String get erased => 'İçerik silindi';
 	@override String get delete => 'Sil';
 	@override String get duplicate => 'Çoğalt';
 }

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:saber/components/toolbar/fw_panel.dart';
 
 class ColorOption extends StatelessWidget {
   const new({
@@ -18,36 +19,39 @@ class ColorOption extends StatelessWidget {
   final String? tooltip;
   final Widget child;
 
-  static const double diameter = 25;
+  static const double diameter = 34;
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = ColorScheme.of(context);
     return Tooltip(
       message: tooltip ?? '',
-      child: Padding(
-        padding: const .symmetric(horizontal: 4),
+      child: SizedBox.square(
+        dimension: 44,
         child: InkWell(
           borderRadius: const .all(.circular(diameter / 2)),
           onTap: enabled ? onTap : null,
           onLongPress: enabled ? onLongPress : null,
           onSecondaryTap: enabled ? onLongPress : null,
-          child: Container(
-            width: diameter,
-            height: diameter,
-            decoration: BoxDecoration(
-              shape: .circle,
-              border: Border.all(
-                color: isSelected ? colorScheme.onSurface : Colors.transparent,
-                width: 2,
+          child: Center(
+            child: Container(
+              width: diameter,
+              height: diameter,
+              decoration: BoxDecoration(
+                shape: .circle,
+                border: Border.all(
+                  color: isSelected ? FwPanelTheme.accent : FwPanelTheme.line,
+                  width: 2,
+                ),
               ),
-            ),
-            child: Padding(
-              padding: const .all(3),
-              child: AnimatedOpacity(
-                opacity: enabled ? 1 : 0.5,
-                duration: const Duration(milliseconds: 200),
-                child: child,
+              child: Padding(
+                padding: const .all(3),
+                child: AnimatedOpacity(
+                  opacity: enabled ? 1 : 0.5,
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 200),
+                  child: child,
+                ),
               ),
             ),
           ),
@@ -64,15 +68,14 @@ class ColorOptionSeparatorIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = ColorScheme.of(context);
     return Padding(
       padding: const .symmetric(horizontal: 8, vertical: 4),
       child: Icon(
         icon,
         size: 16,
         color: Color.lerp(
-          colorScheme.onSurface,
-          colorScheme.primary,
+          FwPanelTheme.label,
+          FwPanelTheme.accent,
           0.2,
         )!.withValues(alpha: 0.7),
       ),

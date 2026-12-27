@@ -54,6 +54,10 @@ class EditorPage extends ChangeNotifier implements HasSize {
   FragmentShader get pencilShader => _pencilShader ??= PencilShader.create();
   FragmentShader? _pencilShader;
 
+  // Live samples do not invalidate the page's retained display list.
+  final liveInk = ValueNotifier<int>(0);
+  void redrawLiveInk() => liveInk.value++;
+
   final List<Stroke> strokes;
   final List<LaserStroke> laserStrokes;
   final List<EditorImage> images;
@@ -193,6 +197,8 @@ class EditorPage extends ChangeNotifier implements HasSize {
 
   /// Compares two strokes by pen type, then highlighter color.
   static int compareStrokes(Stroke a, Stroke b) {
+    if (a.layer != null || b.layer != null)
+      return (a.layer ?? 0).compareTo(b.layer ?? 0);
     final penTypeComparison = a.toolId.id.compareTo(b.toolId.id);
     if (penTypeComparison != 0) return penTypeComparison;
     if (a.toolId != .highlighter) return 0;
@@ -292,6 +298,7 @@ class EditorPage extends ChangeNotifier implements HasSize {
   @override
   void dispose() {
     quill.dispose();
+    liveInk.dispose();
     _pencilShader?.dispose();
     isRendered = false;
     for (final image in images) {
@@ -309,6 +316,7 @@ class EditorPage extends ChangeNotifier implements HasSize {
   /// exclusive to the cloned page.
   void disposeClonedData() {
     quill.dispose();
+    liveInk.dispose();
     _pencilShader?.dispose();
     isRendered = false;
     super.dispose();

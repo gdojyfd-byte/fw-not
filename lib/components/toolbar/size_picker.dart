@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:saber/components/toolbar/fw_panel.dart';
 import 'package:saber/data/tools/pen.dart';
 import 'package:saber/i18n/strings.g.dart';
 
@@ -28,34 +29,39 @@ String _prettyNum(double num) {
 class _SizePickerState extends State<SizePicker> {
   @override
   Widget build(BuildContext context) {
-    final colorScheme = ColorScheme.of(context);
-    return Flex(
-      direction: widget.axis,
-      mainAxisSize: .min,
-      children: [
-        Column(
+    return FwSurface(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Flex(
+          direction: widget.axis,
+          mainAxisSize: .min,
           children: [
-            Text(
-              t.editor.penOptions.size,
-              style: TextStyle(
-                color: colorScheme.onSurface.withValues(alpha: 0.8),
-                fontSize: 10,
-                height: 1,
+            Column(
+              mainAxisSize: .min,
+              children: [
+                Text(
+                  t.editor.penOptions.size,
+                  style: TextStyle(
+                    color: FwPanelTheme.label,
+                    fontSize: 10,
+                    height: 1,
+                  ),
+                ),
+                Text(_prettyNum(widget.pen.options.size)),
+              ],
+            ),
+            const SizedBox(width: 8),
+            Padding(
+              padding: const .symmetric(vertical: 8),
+              child: _SizeSlider(
+                pen: widget.pen,
+                axis: widget.axis,
+                setState: setState,
               ),
             ),
-            Text(_prettyNum(widget.pen.options.size)),
           ],
         ),
-        const SizedBox(width: 8),
-        Padding(
-          padding: const .symmetric(vertical: 8),
-          child: _SizeSlider(
-            pen: widget.pen,
-            axis: widget.axis,
-            setState: setState,
-          ),
-        ),
-      ],
+      ),
     );
   }
 }
@@ -83,7 +89,6 @@ class _SizeSlider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = ColorScheme.of(context);
     return GestureDetector(
       onHorizontalDragStart: axis == .horizontal
           ? (details) =>
@@ -110,8 +115,8 @@ class _SizeSlider extends StatelessWidget {
             minSize: pen.sizeMin,
             maxSize: pen.sizeMax,
             currentSize: pen.options.size,
-            trackColor: colorScheme.onSurface.withValues(alpha: 0.2),
-            thumbColor: colorScheme.primary,
+            trackColor: FwPanelTheme.line,
+            thumbColor: FwPanelTheme.accent,
           ),
         ),
       ),
@@ -173,6 +178,11 @@ class _SizeSliderPainter extends CustomPainter {
       Paint()
         ..color = thumbColor
         ..style = .fill,
+    );
+    canvas.drawCircle(
+      Offset(thumbRight, size.height / 2),
+      6,
+      Paint()..color = FwPanelTheme.foreground,
     );
   }
 
